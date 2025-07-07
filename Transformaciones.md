@@ -1,7 +1,7 @@
 # Introducción
 Primeramente, es necesario saber como moverse en el espacio. Debido a esto, es necesario explicar las matrices de transformación.
 
-## Transformations
+## Transformaciones
 No es lo mismo representar un punto desde un sistema de coordenadas que de otro. Cuando se utilice un brazo manipulador, cada una de las articulaciones de dicho brazo será un sistema de coordenadas diferente. El punto al que se quiere llegar con el brazo manipulador no es el mismo visto desde el sistema de coordenadas principal "world" que desde el efector final (pinza, válvula...).
 
 Debido a que para pasar de un sistemas de coordenadas a otro se puede transformar tanto la posición como la orientación, la matriz de transformación será 4x4 y tendrá el siguiente formato:
@@ -102,9 +102,9 @@ $$
 
 FOTO DE MATLAB
 
-### Rotation
+### Rotaciones
 
-### Combination
+### Combinaciones
 
 
 asd $F = ma$
