@@ -16,45 +16,91 @@ r_{31} & r_{32} & r_{33} & P_z \\
 $$
 
 ### Desplazamiento
-Imaginemos que desde el sistema de coordenadas inicial tenemos un punto en (el cuarto elemento es debido a que la matriz de transformación es 4x4): 
+Si queremos pasar del sistema de coordenadas inicial {A} a un sistema {B} utilizaremos la matriz de transformación $^{A}T_{B}$. Imaginemos que tenemos el siguiente punto visto desde {A} (el "1" final es devido al tamaño 4x4 de la matriz de transformación):
 
 $$
+{^{A}P} =
 \begin{bmatrix} 
-Px & Py & Pz & 1
+P_x & P_y & P_z & 1
 \end{bmatrix}
 $$
 
-Si queremos mover nuestro sistema de coordenadas a ese punto. Ese punto será visto de la siguiente manera:
+Si queremos mover nuestro sistema de coordenadas a ese punto (llamemos {B} a este nuevo sistema), ese mismo punto desde {B} será visto de la siguiente manera:
 
 $$
+{^{B}P} =
 \begin{bmatrix} 
 0 & 0 & 0 & 1
 \end{bmatrix}
 $$
 
-Debido a eso, tenemos la siguiente ecuación para obtener la matriz de transformación (eliminamos los elementos relacionados con la rotación).
+Debido a eso, tenemos la siguiente ecuación para obtener la matriz de transformación ${^{B}P} = {^{B}T_{A}} \cdot {^{A}P}$ (Hay que tener en cuenta que $^{A}T_{B} = {{^{B}T_{A}}^{-1}}$). De la matriz de transformación eliminamos los elementos relacionados con la rotación.
 
 $$
 \begin{bmatrix}
-Px & Py & Pz & 1
-\end{bmatrix}
-\cdot
+0 & 0 & 0 & 1
+\end{bmatrix} =
 \begin{bmatrix}
 1 & 0 & 0 & a \\
 0 & 1 & 0 & b \\
 0 & 0 & 1 & c \\
 0 & 0 & 0 & 1 \\
-\end{bmatrix} =
+\end{bmatrix}
+\cdot
 \begin{bmatrix}
-0 & 0 & 0 & 1
+P_x & P_y & P_z & 1
 \end{bmatrix}
 $$
 
-Para obtener las variables obtenemos las siguientes 4 ecuaciones
+Para obtener las variables obtenemos las siguientes 3 ecuaciones:
 
-$P_x \cdot 1 + P_y \cdot 0 + P_z \cdot 0 + 1 \cdot a = 0$
-$P_x \cdot 1 + P_y \cdot 0 + P_z \cdot 0 + 1 \cdot a = 0$
-$P_x \cdot 1 + P_y \cdot 0 + P_z \cdot 0 + 1 \cdot a = 0$
+$P_x \cdot 1 + P_y \cdot 0 + P_z \cdot 0 + 1 \cdot a = 0 \Rightarrow a = -P_x$
+
+$P_x \cdot 0 + P_y \cdot 1 + P_z \cdot 0 + 1 \cdot b = 0 \Rightarrow b = -P_y$
+
+$P_x \cdot 0 + P_y \cdot 0 + P_z \cdot 1 + 1 \cdot c = 0 \Rightarrow c = -P_z$
+
+Sabemos ya que:
+
+$$
+{^{B}T_{A}} = 
+\begin{bmatrix}
+1 & 0 & 0 & -P_x \\
+0 & 1 & 0 & -P_y \\
+0 & 0 & 1 & -P_z \\
+0 & 0 & 0 & 1 \\
+\end{bmatrix}
+\Rightarrow
+{^{A}T_{B}} = {{^{B}T_{A}}^{-1}} =
+\begin{bmatrix}
+1 & 0 & 0 & P_x \\
+0 & 1 & 0 & P_y \\
+0 & 0 & 1 & P_z \\
+0 & 0 & 0 & 1 \\
+\end{bmatrix}
+$$
+
+Finalmente tenemos que la matriz que desplaza el sistema de coordenadas hacia el punto:
+
+$$
+\begin{bmatrix}
+P_x & P_y & P_z & 1
+\end{bmatrix}
+$$
+
+es:
+
+$$
+{^{A}T_{B}} =
+\begin{bmatrix}
+1 & 0 & 0 & P_x \\
+0 & 1 & 0 & P_y \\
+0 & 0 & 1 & P_z \\
+0 & 0 & 0 & 1 \\
+\end{bmatrix}
+$$
+
+FOTO DE MATLAB
 
 ### Rotation
 
