@@ -13,6 +13,9 @@ Como se ve en las primeras imágenes de cada método, para conseguir la matriz d
 - Si $a_i$ es 0, $x_i$ es la normal de $z_{i-1}$ y de $z_i$. Si no lo es, $x_i$ es la prolongación de $a_i$.
 - El ultimo sistema {N} se situará de modo que la dirección de $Z_N$ coincida con $Z_{N-1}$ y que $X_N$ sea la normal de $Z_N$ y $Z_{N-1}$.
 
+### Ejemplo
+
+
 ## DH2
 ![image](https://github.com/user-attachments/assets/86a0320a-af09-4116-afdb-107b92d3d819)
 ### Normas
