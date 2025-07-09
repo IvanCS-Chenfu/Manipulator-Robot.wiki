@@ -20,5 +20,5 @@ Como se ve en las primeras imágenes de cada método, para conseguir la matriz d
 - El eje de giro $i$ coincide con el eje $z_i$ del sistema {i}.
 - Si $a_i$ es 0, $x_i$ es la normal de $z_i$ y de $z_{i+1}$. Si no lo es, $x_i$ es el inicio de $a_i$.
 - El ultimo sistema {N} se situará:
-   - Si la articulación es de revolución: $X_N$ coincide con $X_{N-1}$ cuando $\theta_N = 0$. $d_N = 0$ (es decir, no hay movimiento en el eje $N-1$).
-   - Si la articulación es prismática: $\theta_N = 0$ (es decir, $X_N$ coincide con $X_{N-1}$) y
+   - Si la articulación es de revolución: $X_N$ es paralelo a $X_{N-1}$ cuando $\theta_N = 0$. $d_N = 0$ (es decir, no hay movimiento en el eje $N-1$).
+   - Si la articulación es prismática: $\theta_N = 0$ (es decir, $X_N$ es paralelo a $X_{N-1}$) y $Z_N$ es igual a $Z_{N-1}$ cuando $d = 0$
