@@ -34,7 +34,19 @@ $$
 \end{bmatrix}
 $$
 
-Debido a eso, tenemos la siguiente ecuación para obtener la matriz de transformación ${^{B}P} = {^{B}T_{A}} \cdot {^{A}P}$ (Hay que tener en cuenta que $^{A}T_{B} = {{^{B}T_{A}}^{-1}}$). De la matriz de transformación eliminamos los elementos relacionados con la rotación.
+Debido a eso, tenemos la siguiente ecuación para obtener la matriz de transformación ${^{B}P} = {^{B}T_{A}} \cdot {^{A}P}$ (Hay que tener en cuenta que $^{A}T_{B} = {{^{B}T_{A}}^{-1}}$). 
+
+```mermaid
+flowchart LR
+   A --> aP
+   A -- aTb --> B
+   B -- bTa --> A
+   B --> bP
+```
+
+En el diagrama anterior queremos llegar de ${^{B}P}$ a ${^{A}P}$. Debido a eso multiplicamos siguiendo las líneas y obtenemos la ecuación ${^{B}P} = {^{B}T_{A}} \cdot {^{A}P}$
+
+De la matriz de transformación eliminamos los elementos relacionados con la rotación.
 
 $$
 \begin{bmatrix}
@@ -103,6 +115,40 @@ $$
 FOTO DE MATLAB
 
 ### Rotaciones
+
+En cuanto a la rotación de un sistema de referencia, dejaremos a un lado los elementos de la última columna y utilizaremos los de las tres primeras columnas. Debido a que la explicación de la formación de la matriz de transformación es más compleja (sin dibujos, los senos y cosenos de las matrices son difíciles de entender) se dará directamente las matrices que realizan los 3 giros (un giro por cada eje).
+
+$$
+{R_x(\theta)} = 
+\begin{bmatrix}
+1 & 0 & 0 & 0 \\
+0 & cos(\theta) & -sin(\theta) & 0 \\
+0 & sin(\theta) & cos(\theta) & 0 \\
+0 & 0 & 0 & 1 \\
+\end{bmatrix}
+$$
+
+$$
+{R_y(\theta)} = 
+\begin{bmatrix}
+cos(\theta) & 0 & sin(\theta) & 0 \\
+0 & 1 & 0 & 0 \\
+-sin(\theta) & 0 & cos(\theta) & 0 \\
+0 & 0 & 0 & 1 \\
+\end{bmatrix}
+$$
+
+$$
+{R_z(\theta)} = 
+\begin{bmatrix}
+cos(\theta) & -sin(\theta) & 0 & 0 \\
+sin(\theta) & cos(\theta) & 0 & 0 \\
+0 & 0 & 1 & 0 \\
+0 & 0 & 0 & 1 \\
+\end{bmatrix}
+$$
+
+De las matrices de transformación eliminamos los elementos relacionados con la traslación.
 
 ### Combinaciones
 
