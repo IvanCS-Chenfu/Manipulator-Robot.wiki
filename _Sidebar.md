@@ -1,6 +1,6 @@
 - [Robot-Manipulador](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki)
    - [Transformaciones](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Transformaciones)
-   - [MCD]()
+   - [MCD](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Modelo-Cinem%C3%A1tico-Directo)
    - [MCI]()
    - [Ecuaciones Dinámica]()
    - [Generación de Trayectorias]()
