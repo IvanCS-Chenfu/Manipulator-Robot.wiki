@@ -112,7 +112,23 @@ $$
 \end{bmatrix}
 $$
 
-FOTO DE MATLAB
+#### Ejemplo Visual Matlab
+Para ello utilizamos la function ```createFRAME(T,'color','etiqueta')``` la cual muestra la transformada en el espacio.
+
+```Matlab
+Px = 1;
+Py = -0.5;
+Pz = 2;
+
+aTb = [1 0 0 Px ; 0 1 0 Py ; 0 0 1 Pz ; 0 0 0 1];
+
+
+figure();
+createFRAME(eye(4),'b','A');
+createFRAME(aTb,'r','B');
+grid on;
+```
+<img width="966" height="598" alt="image" src="https://github.com/user-attachments/assets/5f2f48d7-c194-405f-ac64-a66753635e86" />
 
 ### Rotaciones
 
