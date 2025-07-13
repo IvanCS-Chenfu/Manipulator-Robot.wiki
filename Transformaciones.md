@@ -130,6 +130,8 @@ grid on;
 ```
 <img width="966" height="598" alt="image" src="https://github.com/user-attachments/assets/5f2f48d7-c194-405f-ac64-a66753635e86" />
 
+Se puede observar como {B} se mueve ciertas unidades respecto a {A} sin cambiar su orientación.
+
 ### Rotaciones
 
 En cuanto a la rotación de un sistema de referencia, dejaremos a un lado los elementos de la última columna y utilizaremos los de las tres primeras columnas. Debido a que la explicación de la formación de la matriz de transformación es más compleja (sin dibujos, los senos y cosenos de las matrices son difíciles de entender) se dará directamente las matrices que realizan los 3 giros (un giro por cada eje).
@@ -165,6 +167,26 @@ sin(\theta) & cos(\theta) & 0 & 0 \\
 $$
 
 De las matrices de transformación eliminamos los elementos relacionados con la traslación.
+
+#### Ejemplo Visual Matlab
+
+```Matlab
+theta = pi/2;
+
+c = cos(theta);
+s = sin(theta);
+
+aTb = [c -s 0 0 ; s c 0 0 ; 0 0 1 0 ; 0 0 0 1];
+
+figure();
+createFRAME(eye(4),'b','A');
+createFRAME(aTb,'r','B');
+grid on;
+```
+
+<img width="939" height="610" alt="image" src="https://github.com/user-attachments/assets/5f5acc32-12ae-4287-a91b-b218917ad529" />
+
+Se puede observar como {B} gira 90º sobre el eje "Z" respecto a {A} sin cambiar la posición de su origen.
 
 ### Combinaciones
 
