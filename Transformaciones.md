@@ -203,10 +203,56 @@ flowchart LR
 
 #### Giro + Desplazamiento
 
-#### Desplazamiento + Giro
-asd $F = ma$
-hola
+````Matlab
+theta = pi/2;
+c = cos(theta);
+s = sin(theta);
 
-$$
-\int_{a}^{b} f(x)\,dx = F(b) - F(a)
-$$
+aTb = [c -s 0 0 ; s c 0 0 ; 0 0 1 0 ; 0 0 0 1];
+
+Px = 0;
+Py = 5;
+Pz = 0;
+
+bTc = [1 0 0 Px ; 0 1 0 Py ; 0 0 1 Pz ; 0 0 0 1];
+
+aTc = aTb * bTc;
+
+figure();
+createFRAME(eye(4),'b','A');
+createFRAME(aTb,'r','B');
+createFRAME(aTc,'g','C');
+grid on;
+```
+
+<img width="1120" height="684" alt="image" src="https://github.com/user-attachments/assets/a486f08a-aef1-4b62-ac3c-b6ed2f70b036" />
+
+Se puede observar como para pasar de {A} a {B} se realiza un giro de 90º sobre el eje "Z" y desde el nuevo eje "Y" se desplazan 5 unidades.
+
+#### Desplazamiento + Giro
+
+````Matlab
+Px = 0;
+Py = 5;
+Pz = 0;
+
+aTb = [1 0 0 Px ; 0 1 0 Py ; 0 0 1 Pz ; 0 0 0 1];
+
+theta = pi/2;
+c = cos(theta);
+s = sin(theta);
+
+bTc = [c -s 0 0 ; s c 0 0 ; 0 0 1 0 ; 0 0 0 1];
+
+aTc = aTb * bTc;
+
+figure();
+createFRAME(eye(4),'b','A');
+createFRAME(aTb,'r','B');
+createFRAME(aTc,'g','C');
+grid on;
+```
+
+<img width="1169" height="718" alt="image" src="https://github.com/user-attachments/assets/0d0af68a-5ed3-47e0-9fd8-0c45227d8b3e" />
+
+Se puede observar como primero se realiza el desplazamiento en el eje "Y" y finalmente se realiza el giro de 90º respecto al nuevo eje "Z".
