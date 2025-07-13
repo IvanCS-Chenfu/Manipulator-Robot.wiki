@@ -189,8 +189,21 @@ grid on;
 Se puede observar como {B} gira 90º sobre el eje "Z" respecto a {A} sin cambiar la posición de su origen.
 
 ### Combinaciones
+Una combinación no es más que la ejecución de un movimiento tras otro. Hay que tener en cuenta que el orden en el cual los movimientos se realiza es importante. Tenemos que saber que $${^{A}T_{C}} = {^{A}T_{B}} \cdot {^{B}T_{C}}$$
 
+```mermaid
+flowchart LR
+   A -- aTb --> B
+   B -- bTa --> A
+   B -- bTc --> C
+   C -- cTb --> B
+   A -- aTc --> C
+   C -- cTa --> A
+```
 
+#### Giro + Desplazamiento
+
+#### Desplazamiento + Giro
 asd $F = ma$
 hola
 
