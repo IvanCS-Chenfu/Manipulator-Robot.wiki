@@ -2,7 +2,7 @@
    - [Transformaciones](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Transformaciones)
    - [MCD](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Modelo-Cinem%C3%A1tico-Directo)
    - [MCI]()
-   - [Ecuaciones Dinámica]()
+   - [Ecuaciones Dinámica](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Ecuaciones-Din%C3%A1mica)
    - [Manipulador Gazebo](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Manipulador-Gazebo)
    - [Generación de Trayectorias]()
    - [Emplear Dinámica]()
