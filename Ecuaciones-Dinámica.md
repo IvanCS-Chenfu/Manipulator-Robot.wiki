@@ -51,3 +51,23 @@ import pinocchio, eigenpy, numpy
 print("OK:", pinocchio.__version__, eigenpy.__version__)
 EOF
 ```
+
+
+```bash
+pip install pyyaml
+```
+
+```bash
+python3 - <<EOF
+import yaml
+print("YAML OK, version", yaml.__version__)
+EOF
+```
+
+```bash
+
+```
+
+```bash
+
+```
