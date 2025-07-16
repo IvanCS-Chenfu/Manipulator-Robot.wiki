@@ -69,5 +69,6 @@ EOF
 ```
 
 ```bash
-
+sudo apt update
+sudo apt install ros-iron-gazebo-ros-pkgs
 ```
