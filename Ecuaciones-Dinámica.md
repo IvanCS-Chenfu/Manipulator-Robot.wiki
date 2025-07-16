@@ -32,3 +32,28 @@ import pydrake
 print("✅ pydrake loaded from", pydrake.__file__)
 EOF
 ```
+
+
+
+
+Dentro del Paquete
+```cmake
+find_package(Drake REQUIRED)
+
+
+
+add_executable(drake_dynamics_node src/drake_dynamics_node.cpp)
+ament_target_dependencies(drake_dynamics_node
+  rclcpp
+)
+target_link_libraries(drake_dynamics_node
+  Drake::multibody_plant
+  Drake::multibody_parsers
+  Drake::common
+  # …any other Drake libs you need…
+)
+install(TARGETS drake_dynamics_node
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+```
