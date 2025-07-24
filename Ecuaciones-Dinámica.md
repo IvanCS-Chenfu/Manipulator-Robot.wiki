@@ -39,6 +39,8 @@ sudo apt install python3-eigenpy libeigenpy-dev
 # Ubuntu prerequisites
 sudo apt update
 sudo apt install -y git cmake build-essential libeigen3-dev
+pip install catkin_pkg
+
 
 # Clone & build
 git clone https://github.com/stack-of-tasks/pinocchio.git
