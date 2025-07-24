@@ -43,6 +43,7 @@ pip install catkin_pkg
 
 
 # Clone & build
+cd
 git clone https://github.com/stack-of-tasks/pinocchio.git
 cd pinocchio
 ```
