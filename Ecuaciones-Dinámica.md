@@ -6,7 +6,7 @@ sudo apt install python3.10-venv
 # In your workspace (or anywhere you like):
 python3 -m venv ~/pin-env
 source ~/pin-env/bin/activate
-``
+```
 
 ```bash
 pip install --upgrade pip
