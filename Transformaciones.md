@@ -1,7 +1,15 @@
-# Introducción
+# Índice
+- [1. Introdución](#1-Introducción)
+- [2. Transformaciones](#2-Transformaciones)
+   - [2.1. Desplazamiento](#21-Desplazamiento)
+   - [2.2. Rotaciones](#22-Rotaciones)
+   - [2.3. Giro + Desplazamiento](#23-Giro--Desplazamiento)
+
+
+# 1. Introducción
 Primeramente, es necesario saber como moverse en el espacio. Debido a esto, es necesario explicar las matrices de transformación.
 
-## Transformaciones
+# 2. Transformaciones
 No es lo mismo representar un punto desde un sistema de coordenadas que de otro. Cuando se utilice un brazo manipulador, cada una de las articulaciones de dicho brazo será un sistema de coordenadas diferente. El punto al que se quiere llegar con el brazo manipulador no es el mismo visto desde el sistema de coordenadas principal "world" que desde el efector final (pinza, válvula...).
 
 Debido a que para pasar de un sistemas de coordenadas a otro se puede transformar tanto la posición como la orientación, la matriz de transformación será 4x4 y tendrá el siguiente formato:
@@ -15,7 +23,7 @@ r_{31} & r_{32} & r_{33} & P_z \\
 \end{bmatrix}
 $$
 
-### Desplazamiento
+## 2.1. Desplazamiento
 Si queremos pasar del sistema de coordenadas inicial {A} a un sistema {B} utilizaremos la matriz de transformación $^{A}T_{B}$. Imaginemos que tenemos el siguiente punto visto desde {A} (el "1" final es devido al tamaño 4x4 de la matriz de transformación):
 
 $$
@@ -135,7 +143,7 @@ grid on;
 
 Se puede observar como {B} se mueve ciertas unidades respecto a {A} sin cambiar su orientación.
 
-### Rotaciones
+## 2.2. Rotaciones
 
 En cuanto a la rotación de un sistema de referencia, dejaremos a un lado los elementos de la última columna y utilizaremos los de las tres primeras columnas. Debido a que la explicación de la formación de la matriz de transformación es más compleja (sin dibujos, los senos y cosenos de las matrices son difíciles de entender) se dará directamente las matrices que realizan los 3 giros (un giro por cada eje).
 
@@ -204,7 +212,7 @@ flowchart LR
    C -- cTa --> A
 ```
 
-#### Giro + Desplazamiento
+## 2.3. Giro + Desplazamiento
 
 ```Matlab
 theta = pi/2;
