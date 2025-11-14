@@ -3,8 +3,10 @@
 - [2. Transformaciones](#2-Transformaciones)
    - [2.1. Desplazamiento](#21-Desplazamiento)
    - [2.2. Rotaciones](#22-Rotaciones)
-   - [2.3. Giro + Desplazamiento](#23-Giro--Desplazamiento)
-
+   - [2.3. Combinaciones](#23-Combinaciones)
+- [3. Representación de la Orientación](#3-Representación-de-la-Orientación)
+   - [3.1. Ángulos XYZ](#31-Ángulos-XYZ)
+   - [3.2. Ángulos de Euler ZYX](#32-Ángulos-de-Euler-ZYX)
 
 # 1. Introducción
 Primeramente, es necesario saber como moverse en el espacio. Debido a esto, es necesario explicar las matrices de transformación.
@@ -195,11 +197,13 @@ createFRAME(aTb,'r','B');
 grid on;
 ```
 
-<img width="939" height="610" alt="image" src="https://github.com/user-attachments/assets/5f5acc32-12ae-4287-a91b-b218917ad529" />
+<p align="center">
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/5f5acc32-12ae-4287-a91b-b218917ad529" />
+</p>
 
 Se puede observar como {B} gira 90º sobre el eje "Z" respecto a {A} sin cambiar la posición de su origen.
 
-### Combinaciones
+## 2.3. Combinaciones
 Una combinación no es más que la ejecución de un movimiento tras otro. Hay que tener en cuenta que el orden en el cual los movimientos se realiza es importante. Tenemos que saber que $${^{A}T_{C}} = {^{A}T_{B}} \cdot {^{B}T_{C}}$$
 
 ```mermaid
@@ -212,7 +216,7 @@ flowchart LR
    C -- cTa --> A
 ```
 
-## 2.3. Giro + Desplazamiento
+### 2.3.1. Giro + Desplazamiento
 
 ```Matlab
 theta = pi/2;
@@ -236,13 +240,15 @@ createFRAME(aTc,'g','C');
 grid on;
 ```
 
-<img width="1120" height="684" alt="image" src="https://github.com/user-attachments/assets/a486f08a-aef1-4b62-ac3c-b6ed2f70b036" />
+<p align="center">
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/a486f08a-aef1-4b62-ac3c-b6ed2f70b036" />
+</p>
 
 Se puede observar como para pasar de {A} a {B} se realiza un giro de 90º sobre el eje "Z" y desde el nuevo eje "Y" se desplazan 5 unidades.
 
-#### Desplazamiento + Giro
+### 2.3.2. Desplazamiento + Giro
 
-````Matlab
+```Matlab
 Px = 0;
 Py = 5;
 Pz = 0;
@@ -264,6 +270,25 @@ createFRAME(aTc,'g','C');
 grid on;
 ```
 
-<img width="1169" height="718" alt="image" src="https://github.com/user-attachments/assets/0d0af68a-5ed3-47e0-9fd8-0c45227d8b3e" />
+<p align="center">
+  <img height="400" alt="image" src="https://github.com/user-attachments/assets/0d0af68a-5ed3-47e0-9fd8-0c45227d8b3e" />
+<p>
 
 Se puede observar como primero se realiza el desplazamiento en el eje "Y" y finalmente se realiza el giro de 90º respecto al nuevo eje "Z".
+
+### 2.3.3. Ejes Fijos y Ejes Actuales
+Cada vez que se le aplica al sistema una matriz de transformación, se cambian los ejes del mismo. Al combinar distintas transformaciones se debe tener en cuenta si la siguiente transformación se quiere sobre los ejes fijos (ejes principales o del mundo) o sobre los ejes actuales.
+Si tras realizar varias transformaciones se quiere mover, por ejemplo, 2 unidades en el eje X del mundo, no es lo mismo que si se quiere mover 2 unidades en el nuevo eje X tras las transformaciones previas.
+
+Cuando la siguiente transformación sea sobre los ejes principales se deberá pre-multiplicar, es decir, se deberá poner dicha matriz de transformación al principio de la lista de multiplicaciones entre matrices de rotación.
+
+**Tengo que poner ejemplos y códigos de matlab**
+
+Cuando la siguiente transformación sea sobre los ejes actuales, al igual que se ha enseñado en los ejemplos anteriores, se deberá post-multiplicar.
+
+**Tengo que poner ejemplos y códigos de matlab**
+
+
+# 3. Representación de la Orientación
+# 3.1. Ángulos XYZ
+# 3.2. Ángulos de Euler ZYX
