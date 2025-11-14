@@ -99,7 +99,9 @@ grid on;
    <img height="300" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
    <img height="300" alt="image" src="https://github.com/user-attachments/assets/0c537e72-fe6a-4a56-8830-209b309b37e7" />
 </p>
+
 ## 2.2. DH2
+
 ![image](https://github.com/user-attachments/assets/86a0320a-af09-4116-afdb-107b92d3d819)
 
 ### 2.2.1. Normas
@@ -110,3 +112,78 @@ grid on;
 - El ultimo sistema {N} se situará:
    - Si la articulación es de revolución: $X_N$ es paralelo a $X_{N-1}$ cuando $\theta_N = 0$. $d_N = 0$ (es decir, no hay movimiento en el eje $N-1$).
    - Si la articulación es prismática: $\theta_N = 0$ (es decir, $X_N$ es paralelo a $X_{N-1}$) y $Z_N$ es igual a $Z_{N-1}$ cuando $d = 0$
+
+
+### 2.2.2. Ejemplo
+<p align="center">
+   <img height="350" alt="image" src="https://github.com/user-attachments/assets/130b0d44-397f-4828-a4b2-fe22882a8ecf" />
+   <img height="350" alt="image" src="https://github.com/user-attachments/assets/a849dbab-bfbe-4ae5-8b7d-5ae860e95943" />
+</p>
+
+Una vez obtenidos los parámetros de las matrices, se realizan las matrices de transformación con variables simbólicas en las articulaciones.
+```Matlab
+%Declaración de variables simbólicas:
+
+syms theta1 theta2 theta3 theta4 theta5 theta6
+T01 = rotX(0)*desp([0 0 0])*rotZ(theta1)*desp([0 0 0]);
+T12 = rotX(pi/2)*desp([0.320 0 0])*rotZ(theta2)*desp([0 0 0]);
+T23 = rotX(0)*desp([0.975 0 0])*rotZ(theta3)*desp([0 0 0]);
+T34 = rotX(pi/2)*desp([0.200 0 0])*rotZ(theta4)*desp([0 0 0.887]);
+T45 = rotX(-pi/2)*desp([0 0 0])*rotZ(theta5)*desp([0 0 0]);
+T56 = rotX(pi/2)*desp([0 0 0])*rotZ(theta6)*desp([0 0 0]);
+T6H = rotX(0)*desp([0 0 0])*rotZ(0)*desp([0 0 0.200]);
+
+%Cálculo de la matriz de paso genérica para DH2:
+T0H = T01*T12*T23*T34*T45*T56*T6H;
+```
+
+Para poder mostrarlas con el comando ```createFRAME``` se deberán evaluar las variables simbólicas.
+
+```Matlab
+% Declaración de variables para la sustitución (simbólicas y numéricas):
+theta1 = 0;
+theta2 = 0;
+theta3 = 0;
+theta4 = 0;
+theta5 = 0;
+theta6 = 0;
+
+% Obtención de las matrices de paso:
+T01=eval(T01);
+T12=eval(T12);
+T23=eval(T23);
+T34=eval(T34);
+T45=eval(T45);
+T56=eval(T56);
+T0H=eval(T0H)
+```
+
+Finalmente se muestran los sistemas para comprobar si están descritos de forma correcta.
+```Matlab
+% Cálculo de las matrices de paso en relación al sistema de la base:
+T02=T01*T12;
+T03=T02*T23;
+T04=T03*T34;
+T05=T04*T45;
+T06=T05*T56;
+T0H=T06*T6H;
+
+% Representaación gráfica de todos los sistemas de referencia, desde el 0 al H
+
+figure();
+createFRAME(eye(4),'k','0');
+createFRAME(T01,'r','1');
+createFRAME(T02,'m','2');
+createFRAME(T03,'b','3');
+createFRAME(T04,'c','4');
+createFRAME(T05,'g','5');
+createFRAME(T06,'m','6');
+createFRAME(T0H,'y','H');
+
+grid on;
+```
+
+<p align="center">
+   <img height="300" alt="image" src="https://github.com/user-attachments/assets/362fc824-d97e-41f9-a944-8e585c50c061" />
+   <img height="300" alt="image" src="https://github.com/user-attachments/assets/f037fde6-1726-4b0d-8756-92fe69bbfc37" />
+</p>
