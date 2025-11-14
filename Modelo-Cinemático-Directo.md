@@ -15,8 +15,8 @@ Como se ve en las primeras imágenes de cada método, para conseguir la matriz d
 A continuación se realizarán los ejemplos con este manipulador
 
 <p align="center">
-   <img height="300" alt="image" src="https://github.com/user-attachments/assets/3233c102-3531-481a-b96c-e1cbf05351f5" />
-   <img height="300" alt="image" src="https://github.com/user-attachments/assets/c7cf7ff1-e74e-46a1-bfdc-32c78d6dc841" />
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/3233c102-3531-481a-b96c-e1cbf05351f5" />
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/c7cf7ff1-e74e-46a1-bfdc-32c78d6dc841" />
 </p>
 
 # 2. Métodos
@@ -33,8 +33,8 @@ A continuación se realizarán los ejemplos con este manipulador
 
 ### 2.1.2. Ejemplo
 <p align="center">
-   <img height="300" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
-   <img height="300" alt="image" src="https://github.com/user-attachments/assets/01b8fb8a-56fa-481d-bdfb-4bf7445cc8ea" />
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/01b8fb8a-56fa-481d-bdfb-4bf7445cc8ea" />
 </p>
 
 Una vez obtenidos los parámetros de las matrices, se realizan las matrices de transformación con variables simbólicas en las articulaciones.
@@ -96,8 +96,8 @@ grid on;
 ```
 
 <p align="center">
-   <img height="300" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
-   <img width="945" height="588" alt="image" src="https://github.com/user-attachments/assets/f8b26ed8-2fc7-4638-999d-bb0f2d270047" />
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
+   <img height="400" alt="image" src="https://github.com/user-attachments/assets/0c537e72-fe6a-4a56-8830-209b309b37e7" />
 </p>
 ## 2.2. DH2
 ![image](https://github.com/user-attachments/assets/86a0320a-af09-4116-afdb-107b92d3d819)
