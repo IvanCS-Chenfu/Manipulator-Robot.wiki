@@ -206,7 +206,7 @@ flowchart LR
 
 #### Giro + Desplazamiento
 
-````Matlab
+```Matlab
 theta = pi/2;
 c = cos(theta);
 s = sin(theta);
