@@ -15,8 +15,8 @@ Como se ve en las primeras imágenes de cada método, para conseguir la matriz d
 A continuación se realizarán los ejemplos con este manipulador
 
 <p align="center">
-   <img height="400" alt="image" src="https://github.com/user-attachments/assets/3233c102-3531-481a-b96c-e1cbf05351f5" />
-   <img height="400" alt="image" src="https://github.com/user-attachments/assets/c7cf7ff1-e74e-46a1-bfdc-32c78d6dc841" />
+   <img height="300" alt="image" src="https://github.com/user-attachments/assets/3233c102-3531-481a-b96c-e1cbf05351f5" />
+   <img height="300" alt="image" src="https://github.com/user-attachments/assets/c7cf7ff1-e74e-46a1-bfdc-32c78d6dc841" />
 </p>
 
 # 2. Métodos
