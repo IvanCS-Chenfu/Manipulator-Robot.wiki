@@ -320,7 +320,7 @@ createFRAME(aTc2,'g','C_prin');
 grid on;
 ```
 
-Se observa como en el primer ejemplo ${C}$ gira sobre el eje Z actual (Sistema rojo ${B}$) y en el segundo sobre el eje Z del mundo (Sistema azul ${A}$).SS
+Se observa como en el primer ejemplo {C} gira sobre el eje Z actual (Sistema rojo {B}) y en el segundo sobre el eje Z del mundo (Sistema azul {A}).
 
 <p align="center">
    <img weight="400" alt="image" src="https://github.com/user-attachments/assets/a9e37f7c-2ca9-4d6b-8286-ec3322220bc8" />
