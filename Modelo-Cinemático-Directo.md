@@ -10,7 +10,7 @@ Como se ha explicado anteriormente, cada una de las articulaciones de un robot m
 
 El Modelo Cinemático Directo (MCD) calcula las matrices de transformación entre los sistemas de coordenadas de cada articulación del manipulador sabiendo todos los parámetros físicos del mismo. Existen 2 métodos para calcularlo.
 
-Como se ve en las primeras imágenes de cada método, para conseguir la matriz de transformación necesitamos saber la distancia en X ($a_i$) y en Z ($d_i$) y los ángulos en X ($\alpha_i$) y en Z ($\theta_i$) entre sistemas de coordenadas.+
+Como se ve en las primeras imágenes de cada método, para conseguir la matriz de transformación necesitamos saber la distancia en X ($a_i$) y en Z ($d_i$) y los ángulos en X ($\alpha_i$) y en Z ($\theta_i$) entre sistemas de coordenadas.
 
 A continuación se realizarán los ejemplos con este manipulador
 
