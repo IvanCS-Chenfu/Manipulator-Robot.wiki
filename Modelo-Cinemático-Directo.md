@@ -33,6 +33,7 @@ A continuación se realizarán los ejemplos con este manipulador
 ### 2.1.2. Ejemplo
 <p align="center">
    <img height="300" alt="image" src="https://github.com/user-attachments/assets/c7cf7ff1-e74e-46a1-bfdc-32c78d6dc841" />
+   <img weight="300" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
    <img height="300" alt="image" src="https://github.com/user-attachments/assets/01b8fb8a-56fa-481d-bdfb-4bf7445cc8ea" />
 </p>
 
@@ -95,7 +96,7 @@ grid on;
 ```
 
 <p align="center">
-   <img height="300" alt="image" src="https://github.com/user-attachments/assets/aa1ae242-cef9-4c2e-8a91-162c523c11d3" />
+   <img weight="300" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
    <img height="300" alt="image" src="https://github.com/user-attachments/assets/c7cf7ff1-e74e-46a1-bfdc-32c78d6dc841" />
 </p>
 ## 2.2. DH2
