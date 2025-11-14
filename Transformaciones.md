@@ -282,12 +282,49 @@ Si tras realizar varias transformaciones se quiere mover, por ejemplo, 2 unidade
 
 Cuando la siguiente transformación sea sobre los ejes principales se deberá pre-multiplicar, es decir, se deberá poner dicha matriz de transformación al principio de la lista de multiplicaciones entre matrices de rotación.
 
-**Tengo que poner ejemplos y códigos de matlab**
+$$
+T_{fin} = T_{ejes-prin} * T_{i}
+$$
 
 Cuando la siguiente transformación sea sobre los ejes actuales, al igual que se ha enseñado en los ejemplos anteriores, se deberá post-multiplicar.
 
-**Tengo que poner ejemplos y códigos de matlab**
+$$
+T_{fin} = T_{i} * T_{ejes-act}
+$$
 
+```Matlab
+Px = 0;
+Py = 5;
+Pz = 0;
+
+aTb = [1 0 0 Px ; 0 1 0 Py ; 0 0 1 Pz ; 0 0 0 1];
+
+theta = pi/2;
+c = cos(theta);
+s = sin(theta);
+
+bTc = [c -s 0 0 ; s c 0 0 ; 0 0 1 0 ; 0 0 0 1];
+
+
+% Post-multiplico para girar sobre ejes actuales
+aTc1 = aTb * bTc;
+
+% Pre-multiplico para girar sobre ejes principales
+aTc2 = bTc * aTb;
+
+figure();
+createFRAME(eye(4),'b','A');
+createFRAME(aTb,'r','B');
+createFRAME(aTc1,'g','C_act');
+createFRAME(aTc2,'g','C_prin');
+grid on;
+```
+
+Se observa como en el primer ejemplo ${C}$ gira sobre el eje Z actual (Sistema rojo ${B}$) y en el segundo sobre el eje Z del mundo (Sistema azul ${A}$).SS
+
+<p align="center">
+   <img weight="400" alt="image" src="https://github.com/user-attachments/assets/a9e37f7c-2ca9-4d6b-8286-ec3322220bc8" />
+</p>
 
 # 3. Representación de la Orientación
 # 3.1. Ángulos XYZ
