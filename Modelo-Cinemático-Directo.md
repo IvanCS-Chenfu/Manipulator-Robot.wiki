@@ -19,6 +19,10 @@ A continuación se realizarán los ejemplos con este manipulador
    <img height="300" alt="image" src="https://github.com/user-attachments/assets/c7cf7ff1-e74e-46a1-bfdc-32c78d6dc841" />
 </p>
 
+Lo del giro de $\theta_2$ es necesario debido a que todos los ejes $x_i$ deben estar alineados (por lo que no podrán coincidir con ningún $z_i$) cuando las variables articulares valgan 0. 
+
+Según la descripción de los $x_i$ (se ve en las imágenes iniciales de cada método), su dirección sigue la linea entre un eje y el siguiente. En este ejemplo (primer diagrama antes de realizar el giro de $\theta_2$), la $x_i$ que pasa de $\theta_2$ a $\theta_3$ es vertical, al igual que dirección del eje $z_i$ que corresponde con $\theta_1$. Por lo dicho al principio esto no puede ocurrir, y por ello se gira $\theta_2$ 90º.
+
 # 2. Métodos
 ## 2.1. DH1
 <p align="center">
