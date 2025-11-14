@@ -128,7 +128,10 @@ createFRAME(eye(4),'b','A');
 createFRAME(aTb,'r','B');
 grid on;
 ```
-<img width="966" height="598" alt="image" src="https://github.com/user-attachments/assets/5f2f48d7-c194-405f-ac64-a66753635e86" />
+
+<p align="center">
+   <img height="300" alt="image" src="https://github.com/user-attachments/assets/5f2f48d7-c194-405f-ac64-a66753635e86" />
+</p>
 
 Se puede observar como {B} se mueve ciertas unidades respecto a {A} sin cambiar su orientación.
 
