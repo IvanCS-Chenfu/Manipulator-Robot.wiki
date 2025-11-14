@@ -96,8 +96,8 @@ grid on;
 ```
 
 <p align="center">
-   <img height="350" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
-   <img weight="200" height="350" alt="image" src="https://github.com/user-attachments/assets/0c537e72-fe6a-4a56-8830-209b309b37e7" />
+   <img height="300" alt="image" src="https://github.com/user-attachments/assets/507726cf-f7c9-4a7a-b454-8e64f0485f6a" />
+   <img height="300" alt="image" src="https://github.com/user-attachments/assets/0c537e72-fe6a-4a56-8830-209b309b37e7" />
 </p>
 ## 2.2. DH2
 ![image](https://github.com/user-attachments/assets/86a0320a-af09-4116-afdb-107b92d3d819)
