@@ -22,7 +22,7 @@ A continuación se realizarán los ejemplos con este manipulador
 # 2. Métodos
 ## 2.1. DH1
 <p align="center">
-   ![image](https://github.com/user-attachments/assets/e8f11c33-0d93-4606-9531-868dceba3226)
+   <img width="386" height="291" alt="image" src="https://github.com/user-attachments/assets/45396baa-2840-4807-8650-95615dde7537" />
 </p>
 
 ### 2.1.1. Normas
@@ -102,7 +102,9 @@ grid on;
 
 ## 2.2. DH2
 
-![image](https://github.com/user-attachments/assets/86a0320a-af09-4116-afdb-107b92d3d819)
+<p align="center">
+   <img width="439" height="288" alt="image" src="https://github.com/user-attachments/assets/ee3ab31f-940d-4396-b68c-800f14187877" />
+</p>
 
 ### 2.2.1. Normas
 
