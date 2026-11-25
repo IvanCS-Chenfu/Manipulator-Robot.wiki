@@ -1,12 +1,20 @@
-- [Robot-Manipulador](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki)
-   - [Transformaciones](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Transformaciones)
-   - [MCD](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Modelo-Cinem%C3%A1tico-Directo)
-   - [MCI](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Modelo-Cinem%C3%A1tico-Inverso)
-   - [Ecuaciones Dinámica](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Ecuaciones-Din%C3%A1mica)
-   - [Manipulador Gazebo](https://github.com/IvanCS-Chenfu/Manipulator-Robot/wiki/Manipulador-Gazebo)
-   - [Generación de Trayectorias]()
-   - [Emplear Dinámica]()
-   - [Compensación Dinámica]()
-   - [Control de Impedancia]()
-   - [Control de Fuerza]()
-- [Home](https://github.com/IvanCS-Chenfu/IvanCS-Chenfu/wiki)
+### 🏠 Inicio
+
+- [Home](Home)
+
+### 🦾 Fundamentos y cinemática
+
+- [Robots manipuladores](Robots-manipuladores)
+- [Cinemática y restricciones](Cinematica-y-restricciones)
+
+### ⚙️ Dinámica y control
+
+- [Dinámica y control](Dinamica-y-control)
+
+### 🤝 Interacción y validación
+
+- [Interacción y validación](Interaccion-y-validacion)
+
+### Volver
+
+- 🏠 [Wiki principal del ecosistema](https://github.com/IvanCS-Chenfu/IvanCS-Chenfu/wiki)

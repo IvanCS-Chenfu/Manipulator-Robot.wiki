@@ -1,0 +1,611 @@
+# 🦾 Cinemática y restricciones
+
+> Esta hoja continúa el MCD con los problemas inverso y diferencial, y estudia qué configuraciones y movimientos son posibles para el manipulador.
+
+⬅️ [Hoja anterior: Robots manipuladores](Robots-manipuladores) · ➡️ [Hoja siguiente: Dinámica y control](Dinamica-y-control)
+
+## 📑 Índice de esta hoja
+
+- [3. Modelo Cinemático Inverso MCI](#a3)
+
+  - [3.1. Alcanzabilidad y soluciones](#s3-1)
+
+  - [3.2. Solución numérica genérica](#s3-2)
+
+- [4. Jacobianos](#a4)
+
+  - [4.1. Jacobiano geométrico y velocidad del efector](#s4-1)
+
+  - [4.2. Validación numérica del Jacobiano](#s4-2)
+
+- [5. Espacio de trabajo, singularidades, redundancia y restricciones](#a5)
+
+  - [5.1. Espacio de trabajo y alcanzabilidad](#s5-1)
+
+  - [5.2. Singularidades y manipulabilidad](#s5-2)
+
+  - [5.3. Redundancia y manipuladores de 7DoF](#s5-3)
+
+  - [5.4. Límites articulares y restricciones de movimiento](#s5-4)
+
+  - [5.5. Colisiones del manipulador y del entorno](#s5-5)
+
+## <a id="a3"></a>3. Modelo Cinemático Inverso MCI
+
+**Pregunta que responde:** dada una pose deseada, ¿qué valores articulares pueden producirla? El MCI no es en general una función única: puede no haber solución, haber varias o existir una familia continua de soluciones.
+
+### 🧠 Mapa del apartado
+
+```mermaid
+flowchart LR
+    A["3.1 Alcanzabilidad y ramas de solución"] --> B["3.2 Iteración numérica"]
+    click A "#s3-1" "Ir a alcanzabilidad"
+    click B "#s3-2" "Ir al método numérico"
+```
+
+### 📚 Fuentes del apartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 6: Inverse Kinematics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Soluciones analíticas y numéricas del MCI para cadenas abiertas |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Relación de velocidades mediante Jacobianos y singularidades |
+
+### <a id="s3-1"></a>3.1. Alcanzabilidad y soluciones
+
+El MCI invierte la pregunta del MCD. El MCD recibe una configuración y calcula una pose; el MCI recibe una pose objetivo y busca configuraciones cuyo MCD coincida con ella dentro de una tolerancia.
+
+#### Alcanzabilidad no significa existencia de solución única
+
+Una pose puede estar fuera del espacio alcanzable y no tener solución. Si está dentro, puede haber varias configuraciones con la misma pose: por ejemplo, distintas posturas de codo o de muñeca. Un robot redundante puede tener una familia continua de configuraciones que realizan la misma tarea.
+
+La solución útil no se elige solo por error cartesiano. También se consideran límites, proximidad a singularidades, continuidad con la postura anterior, colisiones y objetivos secundarios. Si la tarea pide una pose completa, posición y orientación deben incluirse; si solo importa la posición, imponer una orientación innecesaria puede hacer que el problema parezca imposible.
+
+#### Ejemplo analítico: brazo plano de dos revolutas
+
+Para longitudes $l_1,l_2$ y objetivo $(x,y)$, el coseno del segundo ángulo se obtiene de
+
+$$
+c_2 = \frac{x^2+y^2-l_1^2-l_2^2}{2l_1l_2}.
+$$
+
+Hay solución geométrica si $|c_2|\le 1$. En el caso general con dos ramas,
+
+$$
+q_2 = \pm\arccos(c_2),\qquad
+q_1 = \operatorname{atan2}(y,x) - \operatorname{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
+$$
+
+Los límites pueden eliminar una rama aunque ambas satisfagan la geometría. Esta fórmula ilustra el problema, pero no se extrapola directamente a un brazo arbitrario.
+
+#### Métodos analíticos y numéricos
+
+Los métodos analíticos pueden producir las ramas de solución en forma cerrada para estructuras con geometría favorable. Son rápidos y permiten estudiar explícitamente las ramas, pero dependen de la estructura del robot y pueden ser laboriosos de derivar.
+
+Los métodos numéricos iteran usando el error entre pose deseada y actual. Son reutilizables en familias de modelos, aunque dependen de una semilla, criterios de parada y tratamiento de singularidades. El Trabajo Final priorizará una MCI numérica general y podrá mantener un caso analítico sencillo como contraste pedagógico.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Afirmar que todo objetivo tiene solución | Comprueba alcanzabilidad, límites y orientación exigida. |
+| Devolver una solución sin indicar error final | Informa error de posición y orientación y el criterio de aceptación. |
+| Confundir varias soluciones con error del algoritmo | Evalúa el MCD de cada rama; soluciones distintas pueden producir la misma pose. |
+| Forzar una fórmula analítica de un brazo a otro | Deriva la solución para la geometría concreta o usa un método numérico general. |
+| Elegir la rama más cercana en ángulos sin atender a continuidad | Trata articulaciones continuas y la trayectoria desde el estado actual de forma explícita. |
+
+#### 💡 Resumen
+
+El MCI busca la preimagen de una pose bajo el MCD. La respuesta puede ser vacía, discreta o continua; la geometría, los límites y los criterios de selección determinan qué solución es válida para la tarea.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [MCD](Robots-manipuladores#a2) | Permite comprobar cada solución propuesta. |
+| [Solución numérica](#s3-2) | Aproxima una solución en modelos donde no se usa una fórmula cerrada. |
+| [Límites articulares](#s5-4) | Filtra soluciones geométricas que el robot no puede adoptar. |
+| [Singularidades](#s5-2) | Afectan a la existencia, unicidad y condicionamiento de soluciones locales. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 6](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | MCI de cadenas abiertas, soluciones y formulación numérica. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código, paquete MCI:** probar objetivos alcanzables y no alcanzables para las tres estructuras y mostrar ramas, límites y error final.
+- **TODO — Gráfica:** representar las soluciones de un brazo plano de dos articulaciones para ilustrar las dos ramas geométricas.
+- **TODO — Vídeo:** fijar un objetivo en Gazebo/RViz2, cambiar la semilla del solver y observar cuándo converge a otra postura o informa que no encuentra solución.
+
+### <a id="s3-2"></a>3.2. Solución numérica genérica
+
+La MCI numérica aplica pequeños cambios articulares que reduzcan el error de tarea. Cada iteración usa el MCD para medir la pose actual y un Jacobiano para aproximar cómo responde la pose a cambios de configuración.
+
+#### Esquema de iteración
+
+Sea $e(q)$ el error de pose expresado en seis coordenadas compatibles con el marco y orden del Jacobiano $J(q)$. En una región local,
+
+$$
+e(q+\Delta q) \approx e(q)-J(q)\Delta q.
+$$
+
+Una actualización de mínimos cuadrados amortiguados puede escribirse como
+
+$$
+\Delta q = J^T(JJ^T+\lambda^2I)^{-1}e,
+\qquad q_{k+1}=q_k+\alpha\Delta q,
+$$
+
+donde λ atenúa los pasos cerca de configuraciones mal condicionadas y α limita el tamaño del paso. Esta expresión es una forma posible del solver; el error de orientación, la convención del twist, las unidades y las restricciones necesitan definirse coherentemente en una implementación.
+
+#### Criterios de parada y fallos
+
+El algoritmo debe detenerse si el error de pose está dentro de tolerancia, si se alcanzó el máximo de iteraciones, si el paso deja de progresar o si una restricción impide avanzar. Debe devolver estado y diagnóstico; un vector de articulaciones sin estado de convergencia no permite al usuario distinguir éxito de una aproximación incompleta.
+
+La semilla inicial importa: puede dirigir la iteración a una rama distinta, acelerar la convergencia o dejarla en un mínimo local. Para movimiento continuo suele usarse la solución anterior como semilla, con vigilancia de límites y singularidades.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Usar un error de orientación incompatible con el Jacobiano | Define si el error y el Jacobiano están en marco cuerpo o espacio y usa la misma convención. |
+| Aplicar una inversa ordinaria cerca de rango deficiente | Usa pseudoinversa o amortiguamiento y limita el paso. |
+| No imponer límites durante la iteración | Proyecta, limita o resuelve con restricciones; luego verifica la pose obtenida. |
+| Declarar éxito porque el algoritmo terminó | Comprueba error, estado de convergencia y violaciones de límites. |
+| Confundir un solver general con una solución universal | Informa tipos de joints, geometrías y condiciones admitidas por la implementación. |
+
+#### 💡 Resumen
+
+La MCI numérica combina error de pose, MCD y Jacobiano. Semilla, amortiguamiento, límites y diagnósticos deciden si la iteración resulta estable y útil.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Jacobiano](#s4-1) | Proporciona la aproximación local usada para calcular el paso articular. |
+| [Singularidades](#s5-2) | Explican por qué un paso puede volverse grande o estar mal condicionado. |
+| [Pinocchio](Interaccion-y-validacion#s12-1) | Permitirá comparar resultados cinemáticos con otra implementación. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 6.2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Iteración numérica del MCI mediante velocidades articulares. |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos, rango y singularidades. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** implementar un solver iterativo con semillas, amortiguamiento, límites, máximo de iteraciones y estado explícito de éxito/fallo.
+- **TODO — Gráfica:** visualizar error de posición y orientación por iteración, con ejemplos de convergencia y fallo.
+- **TODO — Vídeo:** comparar una pose resuelta desde dos semillas y demostrar un caso de objetivo inalcanzable.
+
+## <a id="a4"></a>4. Jacobianos
+
+**Pregunta que responde:** ¿cómo se relaciona el movimiento instantáneo de las articulaciones con la velocidad lineal y angular del efector? El Jacobiano es local: depende de la configuración y del marco en el que se expresa.
+
+### 🧠 Mapa del apartado
+
+```mermaid
+flowchart LR
+    A["4.1 Construcción geométrica"] --> B["4.2 Comprobación por diferencias finitas"]
+    click A "#s4-1" "Ir al Jacobiano"
+    click B "#s4-2" "Ir a la validación"
+```
+
+### 📚 Fuentes del apartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 5: Velocity Kinematics and Statics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos de espacio/cuerpo, estática y análisis de singularidades |
+| [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Cálculo de Jacobianos espaciales en marcos locales o del mundo |
+
+### <a id="s4-1"></a>4.1. Jacobiano geométrico y velocidad del efector
+
+Para movimientos pequeños, el Jacobiano transforma velocidades articulares en velocidad instantánea de la herramienta. Usaremos un vector con componentes lineales primero y angulares después, $V=[v^T,\omega^T]^T$, salvo que una biblioteca utilice otro orden; al comparar, hay que reordenar de forma explícita.
+
+$$
+V = J(q)\dot q.
+$$
+
+Si la tarea solo especifica posición, $J$ puede tener tres filas. Para pose completa se requieren tres componentes lineales y tres angulares. El número de columnas corresponde a las variables articulares independientes que el modelo admite.
+
+#### Columnas para articulaciones comunes
+
+Expresando ejes y puntos en un mismo marco, para la articulación $i$:
+
+- Revoluta de eje unitario $z_i$ que pasa por $o_i$:
+  $$
+  J_i = \begin{bmatrix}z_i\times(p_E-o_i)\\z_i\end{bmatrix}.
+  $$
+- Prismática con eje unitario $z_i$:
+  $$
+  J_i = \begin{bmatrix}z_i\\0\end{bmatrix}.
+  $$
+
+Aquí $p_E$ es la posición del efector y el bloque inferior angular usa la velocidad angular $\omega$. Para una articulación fija no existe una columna móvil. Otras articulaciones multieje requieren definir cómo se parametriza su velocidad.
+
+#### Interpretación y estática
+
+Cada columna indica el twist instantáneo que produciría una velocidad unitaria en la articulación correspondiente. El Jacobiano también relaciona fuerzas y pares por dualidad de potencia. Si $W=[f^T,m^T]^T$ es un wrench expresado en el marco compatible,
+
+$$
+\tau = J^T W.
+$$
+
+La ecuación no requiere invertir el Jacobiano. La orientación del marco y el orden de componentes de twist/wrench deben coincidir; si no, la multiplicación puede dar valores numéricos sin significado físico.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Mezclar marco de ejes y marco del punto final | Expresa $z_i$, $o_i$ y $p_E$ en el mismo marco antes del producto vectorial. |
+| Cambiar el orden lineal/angular sin avisar | Documenta la convención y reordena al cruzar interfaces de software. |
+| Usar el Jacobiano como una matriz constante | Recalcula $J(q)$ al cambiar la configuración. |
+| Invertir $J$ para mapear fuerza a par | Usa $J^T$ con wrench y marcos compatibles. |
+| Ignorar articulaciones prismáticas | Su columna aporta velocidad lineal en su eje y velocidad angular nula. |
+
+#### 💡 Resumen
+
+El Jacobiano conecta velocidades de articulación con velocidades del efector. Sus columnas se construyen desde los ejes y orígenes de las articulaciones; su interpretación exige indicar marco y orden de componentes.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [MCI numérica](#s3-2) | Usa el Jacobiano para convertir error de tarea en un paso articular. |
+| [Singularidades](#s5-2) | Se identifican por pérdida de rango o mal condicionamiento del Jacobiano. |
+| [Contacto y fuerzas](Interaccion-y-validacion#s9-1) | Usa $J^T$ para relacionar un wrench externo con pares articulares. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos de velocidad y dualidad estática de fuerzas/pares. |
+| [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Convenciones local y global para Jacobianos espaciales. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código, paquete Jacobianos:** calcular $J(q)$, evaluar velocidades y guardar marco, orden y dimensiones del resultado en cada modelo.
+- **TODO — Diagrama:** representar una columna revoluta y una prismática para explicar sus aportaciones lineal y angular.
+- **TODO — Vídeo:** mover joints a velocidad conocida y comparar la velocidad del efector con la predicción $J\dot q$.
+
+### <a id="s4-2"></a>4.2. Validación numérica del Jacobiano
+
+El Jacobiano es una derivada local del MCD. Se puede comprobar comparando su predicción con el cambio de pose producido por una perturbación pequeña de la configuración.
+
+#### Diferencias finitas
+
+Para la posición del efector $p(q)$, la columna $i$ puede aproximarse mediante
+
+$$
+J_{p,i}(q) \approx \frac{p(q+\varepsilon e_i)-p(q)}{\varepsilon}.
+$$
+
+Una diferencia centrada usa las evaluaciones a ambos lados y suele reducir el error de truncamiento:
+
+$$
+J_{p,i}(q) \approx \frac{p(q+\varepsilon e_i)-p(q-\varepsilon e_i)}{2\varepsilon}.
+$$
+
+Para orientación no se deben restar sin más ángulos de Euler que pueden envolver o cambiar de parametrización. Debe usarse una diferencia de orientación compatible con la convención de twist adoptada.
+
+El tamaño ε importa: si es grande, la aproximación deja de ser local; si es demasiado pequeño, redondeo y precisión finita dominan. La validación debe barrer varios valores y configuraciones.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Validar solo la parte lineal y afirmar que todo el Jacobiano es correcto | Prueba también la parte angular con una métrica de orientación consistente. |
+| Escoger un único ε | Repite con varios pasos y busca una región estable del error. |
+| Perturbar un joint más allá de sus límites y no anotarlo | Valida la derivada local en el dominio permitido o marca el ensayo como inválido. |
+| Comparar vectores de marcos distintos | Transporta ambos resultados al mismo marco antes de calcular la diferencia. |
+
+#### 💡 Resumen
+
+Las diferencias finitas ofrecen una referencia independiente para validar derivadas del MCD. La orientación, el marco y el tamaño de perturbación deben tratarse de forma explícita.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Comprobación del MCD](Robots-manipuladores#s2-2) | Asegura que la función de referencia del Jacobiano es fiable. |
+| [MCI numérica](#s3-2) | Una MCI iterativa depende de la calidad del Jacobiano. |
+| [Singularidades](#s5-2) | El rango y valores singulares también permiten detectar degeneración. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Derivación e interpretación del Jacobiano de manipulador. |
+| [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Salidas de Jacobianos para comparación independiente. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** comparar $J\dot q$ con una derivada numérica de la pose en varias configuraciones y automatizar tolerancias.
+- **TODO — Gráfica:** mostrar error de derivada frente al tamaño de perturbación, separando parte lineal y angular.
+- **TODO — Vídeo:** superponer la velocidad predicha y la observada en la simulación, destacando una configuración mal condicionada.
+
+## <a id="a5"></a>5. Espacio de trabajo, singularidades, redundancia y restricciones
+
+**Pregunta que responde:** ¿qué poses y movimientos son realmente alcanzables, y cuáles se vuelven difíciles o están prohibidos? La geometría, el rango del Jacobiano, los límites y las colisiones imponen restricciones diferentes.
+
+### 🧠 Mapa del apartado
+
+```mermaid
+flowchart LR
+    A["5.1 Espacio de trabajo"] --> B["5.2 Singularidades"]
+    B --> C["5.3 Redundancia"]
+    A --> D["5.4 Límites articulares"]
+    D --> E["5.5 Colisiones"]
+    B --> E
+    click A "#s5-1" "Ir a espacio de trabajo"
+    click B "#s5-2" "Ir a singularidades"
+    click C "#s5-3" "Ir a redundancia"
+    click D "#s5-4" "Ir a límites"
+    click E "#s5-5" "Ir a colisiones"
+```
+
+### 📚 Fuentes del apartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Espacio de configuración, restricciones y espacio de trabajo |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Singularidades, rango del Jacobiano y medidas de manipulabilidad |
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Modelos geométricos y cálculo de colisiones/distancias como capacidad de software |
+
+### <a id="s5-1"></a>5.1. Espacio de trabajo y alcanzabilidad
+
+El **espacio de trabajo** es el conjunto de posiciones —o poses, si también se incluye orientación— que el efector puede alcanzar bajo una definición concreta del robot y sus restricciones. El **espacio de configuración** reúne las configuraciones articulares posibles. El MCD lleva configuraciones a poses; el MCI busca el camino inverso.
+
+#### Dependencia de la geometría y las restricciones
+
+El alcance depende de longitudes, ejes y límites. Una representación geométrica simple suele mostrar solo posiciones; la tarea puede exigir además una orientación, evitar una colisión o mantener ciertas articulaciones lejos de sus límites. Por tanto, no basta con decir que “el punto está dentro del alcance”: hay que especificar qué orientación, configuración y restricciones se exigen.
+
+En un SCARA, la estructura RRP da un patrón de alcance distinto al de un brazo antropomórfico de seis revolutas. Un séptimo eje puede permitir posturas alternativas, pero no garantiza que el volumen alcanzable de posición aumente en todas las direcciones.
+
+#### Muestreo y límites de una visualización
+
+Un muestreo de configuraciones válidas puede producir una nube de puntos del alcance. El resultado depende del muestreo y no demuestra por sí solo la frontera exacta ni que todas las orientaciones sean alcanzables. Una imagen debe etiquetar qué se muestreó y qué no.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Equiparar espacio de posición y espacio de pose | Indica si se exige orientación además de posición. |
+| Declarar que una nube muestreada es la frontera exacta | Describe número y método de muestreo y la incertidumbre resultante. |
+| Ignorar límites al calcular el alcance | Separa alcance geométrico de alcance admisible bajo límites. |
+| Comparar volúmenes de brazos con escalas gráficas distintas | Usa los mismos ejes, unidades y escena de referencia. |
+
+#### 💡 Resumen
+
+El espacio de trabajo depende del modelo y de las restricciones, y puede referirse solo a posiciones o a poses completas. Un muestreo es una aproximación visual, no una prueba de la frontera exacta.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [MCI](#a3) | Resuelve si un objetivo concreto pertenece al alcance admisible. |
+| [Singularidades](#s5-2) | Algunas poses alcanzables pueden coincidir con configuraciones degeneradas. |
+| [Límites](#s5-4) | Cambian el conjunto de configuraciones válidas y el espacio alcanzable. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 2.5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Espacio de tarea, configuración y restricciones. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** muestrear configuraciones admisibles y generar puntos de alcance para SCARA, UR5e y Gen3 con la misma escala.
+- **TODO — Imagen:** comparar las nubes y distinguir alcance de posición frente a alcance de pose completa.
+- **TODO — Vídeo:** mover la herramienta por puntos de la frontera aproximada y mostrar un objetivo inalcanzable.
+
+### <a id="s5-2"></a>5.2. Singularidades y manipulabilidad
+
+Una configuración es singular para una tarea cuando el Jacobiano pierde rango y alguna dirección de velocidad cartesiana no puede producirse de manera instantánea. Cerca de una singularidad, ciertas velocidades de herramienta pueden requerir velocidades articulares muy grandes.
+
+#### Rango y valores singulares
+
+Para una tarea de dimensión $m$, el rango de $J(q)$ indica cuántas direcciones de movimiento instantáneo son independientes. La singularidad se estudia mediante rango o valores singulares; el determinante solo es un criterio aplicable a matrices cuadradas y no detecta adecuadamente todos los casos de un brazo con más o menos variables que la dimensión de tarea.
+
+La **manipulabilidad** resume cómo el Jacobiano transforma una región de velocidades articulares en velocidades del efector. En un caso cuadrado y con métricas definidas, una medida clásica es proporcional a
+
+$$
+w(q)=\sqrt{\det(JJ^T)}.
+$$
+
+El valor no debe compararse a ciegas: las componentes lineales y angulares tienen unidades distintas, por lo que una escala o métrica de tarea debe declararse. Valores singulares mínimos y número de condición también ayudan a describir el condicionamiento.
+
+#### Consecuencias para el control
+
+Si se aproxima una singularidad siguiendo una referencia cartesiana, el solver puede aumentar la velocidad articular, oscilar o perder seguimiento. Una acción segura puede reducir la velocidad de tarea, modificar la postura redundante o detenerse cuando el margen sea insuficiente. La elección depende de los límites y del controlador.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Usar siempre $|\det J|$ como indicador | Analiza rango/valores singulares y recuerda que J puede no ser cuadrada. |
+| Decir que el brazo “se para” en toda singularidad | Identifica qué dirección de tarea pierde capacidad; otras direcciones pueden seguir siendo realizables. |
+| Comparar manipulabilidad sin normalizar unidades | Declara una métrica o escala entre orientación y traslación. |
+| Resolver una singularidad aumentando ganancias | Comprueba comandos articulares y límites; una ganancia alta no recupera el rango perdido. |
+
+#### 💡 Resumen
+
+La singularidad es una propiedad local del Jacobiano y de la tarea. Se detecta mediante rango o valores singulares; la manipulabilidad permite describir capacidad, pero su valor depende de la métrica usada.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Jacobianos](#a4) | Proporcionan la matriz cuyo rango se analiza. |
+| [MCI numérica](#s3-2) | Puede volverse mal condicionada cerca de singularidades. |
+| [Redundancia](#s5-3) | Permite elegir posturas alternativas para alejarse de una singularidad. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 5.3–5.4](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Singularidades y manipulabilidad de mecanismos robóticos. |
+| [Yoshikawa, “Manipulability of Robotic Mechanisms”](https://doi.org/10.1177/027836498500400201) | Medida clásica de manipulabilidad basada en el Jacobiano. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** barrer configuraciones, calcular valores singulares y señalar posturas de mal condicionamiento sin depender de determinantes cuadrados.
+- **TODO — Gráfica:** comparar menor valor singular y error del solver al acercarse a una singularidad.
+- **TODO — Vídeo:** aproximar el brazo a una postura singular y mostrar la pérdida de movimiento o el aumento de velocidad articular requerida.
+
+### <a id="s5-3"></a>5.3. Redundancia y manipuladores de 7DoF
+
+Un manipulador es **redundante respecto a una tarea** cuando tiene más variables articulares independientes que dimensiones de tarea localmente controladas. La redundancia depende de la tarea: un brazo de siete ejes puede ser redundante para controlar solo posición, y puede tener una dimensión redundante para una pose de seis componentes si el Jacobiano alcanza rango seis.
+
+#### Espacio nulo y tareas secundarias
+
+Si $J\dot q=V_d$, una solución diferencial puede escribirse como
+
+$$
+\dot q = J^+V_d + (I-J^+J)z,
+$$
+
+donde $J^+$ es la pseudoinversa y el segundo término se proyecta en el espacio nulo de la tarea primaria. En el caso ideal no cambia instantáneamente la velocidad de tarea, mientras permite atender un objetivo secundario, por ejemplo alejar una articulación de su límite. Cerca de singularidades o con pseudoinversas aproximadas se requieren cuidados adicionales.
+
+#### Comparación de seis y siete ejes
+
+El UR5e y Gen3 permiten contrastar seis y siete articulaciones revolutas. El séptimo eje no significa “más control cartesiano” en toda configuración: puede ofrecer libertad para elegir postura del codo, evitar límites o mejorar el condicionamiento. El SCARA, con tres variables y una tarea de menor dimensión, ilustra otro tipo de relación entre grados de libertad y tarea.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Definir redundancia contando joints sin especificar tarea | Compara dimensión de tarea y rango local del Jacobiano. |
+| Suponer que el movimiento nulo siempre es inocuo | Verifica límites, colisiones, dinámica y variación de la tarea durante pasos finitos. |
+| Creer que siete articulaciones implican siete coordenadas cartesianas | Separa variables articulares de dimensiones del espacio de tarea. |
+| Dejar que la tarea secundaria desplace la primaria | Usa una proyección y prioridad coherentes, y valida el error primario. |
+
+#### 💡 Resumen
+
+La redundancia ofrece configuraciones alternativas para una misma tarea. El espacio nulo permite expresar objetivos secundarios, pero la prioridad y las restricciones deben verificarse en cada paso.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Jacobianos](#a4) | El rango y el espacio nulo se calculan a partir de J. |
+| [MCI](#a3) | Explica por qué una pose puede corresponder a una familia de soluciones. |
+| [Límites y colisiones](#s5-4) | Pueden ser criterios para escoger entre posturas redundantes. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobiano, singularidad y grados de libertad de tarea. |
+| [Siciliano et al., *Robotics: Modelling, Planning and Control*](https://doi.org/10.1007/978-1-84628-642-1) | Resolución de redundancia y control de manipuladores redundantes. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** para Gen3, conservar aproximadamente fija la pose mientras una tarea secundaria centra el codo sin cruzar límites.
+- **TODO — Diagrama:** mostrar velocidades primarias y componentes proyectadas en el espacio nulo.
+- **TODO — Vídeo:** comparar dos posturas del Gen3 que realizan una pose similar y observar cómo cambia el codo.
+
+### <a id="s5-4"></a>5.4. Límites articulares y restricciones de movimiento
+
+Los límites transforman un problema puramente geométrico en uno de movimiento admisible. Una pose puede ser geométricamente alcanzable y, sin embargo, exigir una articulación fuera de su rango, una velocidad excesiva o un esfuerzo que el modelo declara prohibido.
+
+#### Tipos de límite
+
+- **Posición:** intervalo de configuraciones admisibles para una articulación finita.
+- **Velocidad y aceleración:** restringen la rapidez y suavidad del movimiento.
+- **Esfuerzo:** limita la orden de par o fuerza permitida en el modelo.
+- **Restricciones cartesianas:** acotan posición u orientación de un punto o enlace.
+
+No todos los URDF ni todas las versiones del parser incluyen los mismos campos. El programa debe distinguir valor presente, ausente e interpretación no soportada. No debe inventar un límite por defecto para poder producir un resultado.
+
+#### Incorporación en los cálculos
+
+En MCI, los límites pueden usarse para filtrar soluciones, limitar pasos o formular una optimización. En seguimiento, el planificador o controlador debe comparar referencias y comandos con límites de velocidad, aceleración y esfuerzo. Recortar un valor después de calcularlo puede cambiar la tarea y provocar error; debe medirse y comunicarse.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Tratar un límite ausente como infinito físico | Emite diagnóstico o pide configuración adicional si el cálculo lo necesita. |
+| Aplicar solo límites de posición | Revisa también velocidad, aceleración y esfuerzo cuando la tarea los usa. |
+| Saturar una orden y asumir que la referencia se cumplió | Calcula el error y registra el periodo de saturación. |
+| Rechazar una articulación continua por no tener lower/upper | Usa semántica angular continua o una ventana configurada para esa tarea. |
+
+#### 💡 Resumen
+
+Los límites pueden existir en distintos niveles y cambiar soluciones o movimientos. El algoritmo debe registrar qué límite conoce, cómo lo aplica y qué hace cuando falta.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Estado y límites](Robots-manipuladores#s1-2) | Introduce unidades y configuración admisible. |
+| [Seguimiento de trayectorias](Dinamica-y-control#a8) | Debe respetar las restricciones durante toda la referencia. |
+| [URDF](https://github.com/IvanCS-Chenfu/ROS2/wiki) | La explicación del formato y herramientas ROS 2 se enlaza externamente. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [`urdfdom`: versiones y límites de joints](https://github.com/ros/urdfdom) | Campos de límite reconocidos y diferencias de versión de URDF. |
+| [Modern Robotics, caps. 2 y 10](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Restricciones de configuración y su relación con movimiento. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** comparar soluciones MCI con y sin restricciones, informando qué joint o límite causa cada rechazo.
+- **TODO — Tabla:** relacionar cada campo leído del URDF con algoritmos que dependen de él y diagnóstico ante ausencia.
+- **TODO — Vídeo:** mostrar una referencia saturada por límite y la diferencia entre movimiento ordenado y realizado.
+
+### <a id="s5-5"></a>5.5. Colisiones del manipulador y del entorno
+
+Una configuración puede cumplir los límites articulares y aun así colocar dos enlaces en intersección. Se distinguen **colisiones propias** entre partes del robot y **colisiones externas** con mesa, objeto u obstáculo.
+
+#### Geometría de colisión y configuración segura
+
+La geometría visual sirve para representar el robot; la geometría de colisión se usa para comprobar proximidad o intersección y puede ser una aproximación simplificada. La distancia entre cuerpos aporta más información que una etiqueta binaria cuando hace falta conservar margen.
+
+La comprobación de una configuración solo indica si esa postura está libre de colisión según las geometrías y tolerancias usadas. Una secuencia de puntos libres no garantiza por sí sola que el movimiento continuo entre ellos también esté libre. La planificación de movimientos libres de colisión es distinta del control que sigue una trayectoria ya generada. Esta wiki trata la restricción del manipulador y su validación; el tutorial de herramientas como MoveIt 2 corresponde a la wiki ROS 2.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Usar solo la malla visual como colisión validada | Identifica la geometría de colisión y su simplificación. |
+| Comprobar únicamente la posición final | Muestrea o verifica el trayecto completo con margen apropiado. |
+| Confundir contacto intencional de agarre con colisión prohibida | Declara pares de contacto permitidos para la tarea. |
+| Afirmar seguridad física a partir de colisión geométrica | La geometría no valida fuerzas, flexión, incertidumbre ni integridad del hardware. |
+
+#### 💡 Resumen
+
+Las colisiones dependen de geometrías y pares de cuerpos comprobados. Una configuración libre no hace que cualquier trayectoria hacia ella sea libre ni demuestra seguridad física completa.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Espacio de trabajo](#s5-1) | El alcance admisible puede excluir poses por obstáculos. |
+| [Contacto y agarre](Interaccion-y-validacion#a9) | Un contacto objetivo debe distinguirse de una colisión accidental. |
+| [Planificación en MoveIt 2](https://github.com/IvanCS-Chenfu/ROS2/wiki) | La configuración y el uso de herramientas se explicarán en la wiki ROS 2. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Pinocchio: modelos geométricos y colisiones](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Separación de modelo cinemático y modelo geométrico y cálculo de colisiones/distancias. |
+| [Modern Robotics, cap. 10](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Obstáculos en espacio de configuración y diferencia entre caminos y restricciones. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** comprobar colisión propia y con mesa/obstáculo en posturas elegidas y reportar el par de cuerpos implicado.
+- **TODO — Imagen:** contrastar geometría visual con geometría de colisión simplificada en un enlace.
+- **TODO — Vídeo:** recorrer una configuración libre hacia una colisión y mostrar por qué comprobar solo el punto final no basta.
+
+---
+
+## 🧭 Navegación
+
+- ⬅️ [Robots manipuladores](Robots-manipuladores)
+- ➡️ [Dinámica y control](Dinamica-y-control)
+- 🏠 [Inicio de esta wiki](Home)

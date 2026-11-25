@@ -1,0 +1,516 @@
+# 🤝 Interacción, validación y Trabajo Final
+
+> La última hoja conecta el modelo del manipulador con el contacto, estudia control de interacción y define cómo contrastar los cálculos propios con Pinocchio.
+
+⬅️ [Hoja anterior: Dinámica y control](Dinamica-y-control)
+
+## 📑 Índice de esta hoja
+
+- [9. Contacto y agarre](#a9)
+
+  - [9.1. Contacto, fuerzas y marcos de interacción](#s9-1)
+
+  - [9.2. Efector final y agarre básico](#s9-2)
+
+- [10. Control de impedancia](#a10)
+
+  - [10.1. Relación dinámica entre movimiento y fuerza](#s10-1)
+
+- [11. Control de fuerza](#a11)
+
+  - [11.1. Regulación de fuerza durante el contacto](#s11-1)
+
+- [12. Contraste de cálculos con Pinocchio](#a12)
+
+  - [12.1. Comparación de magnitudes cinemáticas y dinámicas](#s12-1)
+
+  - [12.2. Comparación de controladores con distinto cálculo de modelo](#s12-2)
+
+- [13. Trabajo Final — Modelo y control genéricos a partir de URDF](#trabajo-final)
+
+## <a id="a9"></a>9. Contacto y agarre
+
+**Pregunta que responde:** ¿qué cambia cuando el manipulador toca un objeto y cómo se describe una sujeción? El contacto introduce fuerzas y restricciones que no aparecen en el movimiento libre.
+
+### 🧠 Mapa del apartado
+
+```mermaid
+flowchart LR
+    A["9.1 Cinemática y fuerzas de contacto"] --> B["9.2 Efector y agarre"]
+    click A "#s9-1" "Ir a contacto y wrench"
+    click B "#s9-2" "Ir a agarre"
+```
+
+### 📚 Fuentes del apartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 12: Grasping and Manipulation](https://www.cambridge.org/core/books/modern-robotics/grasping-and-manipulation/EBABA95B02B225F50DDBFF2BD14A8F97) | Cinemática de contacto, fuerzas de contacto, fricción y problemas básicos de agarre |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Relación entre wrench cartesiano y fuerzas articulares mediante el Jacobiano |
+
+### <a id="s9-1"></a>9.1. Contacto, fuerzas y marcos de interacción
+
+En movimiento libre, el brazo cambia de pose sin que el efector esté obligado por una superficie u objeto. En contacto, la geometría restringe el movimiento y las fuerzas de interacción afectan al robot y al objeto. Un mismo contacto puede permitir deslizar, rodar, permanecer adherido o separarse; el modelo que se use debe indicar qué comportamiento considera.
+
+#### Wrench y marco
+
+Un **wrench** reúne fuerza y momento en un punto y marco declarados. Para una fuerza $f$ aplicada en el punto $p$, el momento respecto al origen de otro marco incluye el brazo de palanca $p\times f$. Por eso los componentes de wrench cambian si se cambia el punto de referencia o se rota el marco.
+
+Con un Jacobiano compatible, el principio de potencia virtual relaciona wrench y pares:
+
+$$
+\tau_{ext}=J(q)^T W_{ext}.
+$$
+
+El signo depende de si $W_{ext}$ representa la fuerza del entorno sobre el robot o del robot sobre el entorno. En esta wiki, en la ecuación dinámica se define como la acción externa sobre el robot. Si una interfaz usa el sentido contrario, debe convertirse explícitamente.
+
+#### Restricciones y fricción
+
+Una superficie impide penetración en su dirección normal en el modelo ideal. En la dirección tangencial puede haber adherencia o deslizamiento, sujeto a una hipótesis de fricción. La fuerza normal de contacto no puede elegirse arbitrariamente si el contacto no está activo; el modelo de contacto decide cuándo aparecen fuerzas y con qué límites.
+
+Una simulación puede aproximar fricción y rigidez de contacto. Sus parámetros y su paso temporal influyen en los resultados; una fuerza simulada no es una medición física ni prueba por sí sola la estabilidad del controlador.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Comparar wrenches en marcos distintos | Transforma fuerza y momento, incluyendo el cambio de punto de referencia. |
+| Aplicar $J^T W$ con orden de componentes diferente | Declara el orden de twist/wrench y conserva la dualidad de potencia. |
+| Interpretar fuerza normal negativa como contacto válido | Revisa la convención de normal y el modelo de unilateralidad del contacto. |
+| Confundir fuerza de contacto simulada con lectura de sensor | Identifica si el valor procede del modelo físico, de un sensor o de una estimación. |
+
+#### 💡 Resumen
+
+El contacto añade fuerzas y restricciones. Para relacionar una interacción con articulaciones hay que usar un wrench y Jacobiano expresados en convenciones compatibles.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Jacobiano y estática](Cinematica-y-restricciones#a4) | Traduce wrench de herramienta a esfuerzo articular. |
+| [Modelo dinámico](Dinamica-y-control#a6) | Incorpora wrench externo y dinámica del brazo. |
+| [Control de fuerza](#a11) | Regula la interacción durante el contacto. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, caps. 5 y 12](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Wrenches, estática de cadenas, contacto y fuerzas de fricción. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código, paquete de interacción:** transformar un wrench entre dos marcos y comparar su efecto articular calculado con $J^TW$.
+- **TODO — Diagrama:** dibujar fuerza normal, tangencial, momento y marco del punto de contacto.
+- **TODO — Vídeo:** hacer contacto con una superficie en simulación y mostrar la fuerza, el marco y el signo adoptado.
+
+### <a id="s9-2"></a>9.2. Efector final y agarre básico
+
+El **efector final** es la herramienta fijada al brazo. Puede ser una pinza, ventosa, herramienta rígida o punto de empuje. El agarre aparece cuando uno o varios contactos limitan el movimiento relativo entre herramienta y objeto lo suficiente para la tarea.
+
+#### Fuerzas y estabilidad cualitativa
+
+Una pinza debe aplicar fuerzas compatibles con la geometría y la fricción de los contactos. Si las fuerzas disponibles no pueden equilibrar una perturbación, el objeto puede deslizarse o escapar. El concepto de **force closure** formaliza una condición de agarre capaz de oponerse a wrenches de perturbación dentro del modelo de contacto adoptado.
+
+Esta wiki introducirá contacto, fricción y agarre con ejemplos elementales. No cubrirá síntesis avanzada de agarres, percepción de objetos ni planificación de manipulación. La demostración debe declarar el objeto, herramienta, contactos y supuestos; no asumir que un objeto queda agarrado solo porque las geometrías se solapan visualmente.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Confundir contacto con agarre estable | Comprueba si los contactos pueden equilibrar perturbaciones bajo el modelo asumido. |
+| Ignorar fricción y dirección de las normales | Indica orientación de superficies y límite de fricción utilizado. |
+| Suponer que todos los brazos tienen la misma pinza | Identifica efector real y cadena fija que lo conecta al flange. |
+| Declarar éxito por ver el objeto junto a la herramienta | Verifica que el objeto se mueve con el brazo y no se desliza o atraviesa la geometría. |
+
+#### 💡 Resumen
+
+El efector aplica fuerzas a través de contactos. Un agarre estable depende de la disposición de contactos y de las fuerzas que el modelo permite transmitir.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Colisiones y contacto](Cinematica-y-restricciones#s5-5) | Distingue una colisión prohibida de un contacto previsto. |
+| [Control de impedancia](#a10) | Ajusta el comportamiento del brazo al interactuar con un objeto. |
+| [Control de fuerza](#a11) | Regula una fuerza aplicada en el contacto. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Modern Robotics, cap. 12](https://www.cambridge.org/core/books/modern-robotics/grasping-and-manipulation/EBABA95B02B225F50DDBFF2BD14A8F97) | Modelos de contacto, fricción, agarre y force closure. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** preparar un experimento de empuje o agarre elemental con el efector disponible y un criterio observable de éxito/fallo.
+- **TODO — Diagrama:** representar contactos y wrenches que actúan sobre el objeto, indicando las hipótesis de fricción.
+- **TODO — Vídeo:** mostrar aproximación, contacto y traslado breve de un objeto, junto a una señal que confirme si se mantiene el agarre.
+
+## <a id="a10"></a>10. Control de impedancia
+
+**Pregunta que responde:** ¿cómo diseñar la relación entre el error de movimiento y la fuerza que el robot ejerce cuando interactúa con el entorno?
+
+### 🧠 Mapa del apartado
+
+```mermaid
+flowchart LR
+    A["10.1 Impedancia deseada"] --> B["Comportamiento en contacto"]
+    click A "#s10-1" "Ir a impedancia"
+    click B "#s10-1" "Ir a respuesta de contacto"
+```
+
+### 📚 Fuentes del apartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Hogan, “Impedance Control: An Approach to Manipulation”](https://doi.org/10.1115/1.3140702) | Impedancia como relación dinámica para manipulación e interacción |
+| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Control de movimiento y fuerza de manipuladores |
+
+### <a id="s10-1"></a>10.1. Relación dinámica entre movimiento y fuerza
+
+La impedancia mecánica describe cómo una interacción de fuerza se relaciona con el movimiento resultante. En un controlador de impedancia se busca que el error de la herramienta responda como una masa, amortiguador y resorte virtuales:
+
+$$
+M_d\ddot e + D_d\dot e + K_d e = W_{ext},
+$$
+
+como modelo objetivo simplificado para una tarea cartesiana y una convención de signo fijada. $M_d$, $D_d$ y $K_d$ son matrices o parámetros deseados; no son necesariamente la masa, amortiguamiento y rigidez física del brazo.
+
+#### Rigidez y cumplimiento
+
+Una rigidez grande reduce desviaciones ante fuerzas pequeñas, pero puede producir fuerzas elevadas ante errores de modelo o contacto rígido. Una rigidez menor permite más desplazamiento y cumplimiento. El amortiguamiento reduce oscilación; la inercia virtual determina la respuesta acelerativa. Estos parámetros tienen unidades diferentes y deben elegirse en marcos y ejes de tarea declarados.
+
+La impedancia no es lo mismo que fijar una posición rígida ni que imponer una fuerza constante. Especifica una relación dinámica. Una implementación práctica depende de la capacidad de aplicar pares o de una estructura interna adecuada; los límites de hardware/simulación deben hacerse explícitos.
+
+#### Impedancia y admitancia
+
+En términos funcionales, una estrategia de impedancia produce esfuerzos en respuesta a movimiento/error; una estrategia de admitancia recibe fuerza y produce una referencia de movimiento. La diferencia depende de qué variable se mide y cuál se controla en la arquitectura física. Esta wiki presenta el concepto para el manipulador, no la configuración de una interfaz ROS 2.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Llamar impedancia a cualquier PD | Identifica la relación dinámica objetivo entre movimiento y wrench. |
+| Aumentar rigidez para corregir cualquier error | Revisa fuerzas de contacto, límites, retardo y estabilidad. |
+| Comparar matrices de rigidez en marcos distintos | Expresa parámetros y error en el mismo marco de tarea. |
+| Suponer que una orden de posición permite impedancia real | Comprueba qué entradas y mediciones tiene el sistema y limita la afirmación. |
+
+#### 💡 Resumen
+
+El control de impedancia configura una respuesta dinámica entre movimiento y fuerza. Rigidez, amortiguamiento e inercia virtual determinan cumplimiento y respuesta, condicionados por el modelo y la interfaz de control.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Compensación por gravedad](Dinamica-y-control#a7) | Ayuda a separar esfuerzo de sostén del comportamiento de interacción deseado. |
+| [Contacto y agarre](#a9) | Define la interacción física sobre la que actúa la impedancia. |
+| [Control de fuerza](#a11) | Regula fuerza objetivo de forma más directa en ejes seleccionados. |
+| [Controladores](https://github.com/IvanCS-Chenfu/Controladores/wiki) | Introduce estabilidad y realimentación generales. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Hogan, 1985](https://doi.org/10.1115/1.3140702) | Fundamento de impedancia para interacción entre manipulador y entorno. |
+| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Contexto de control de movimiento y fuerza en robots. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código, paquete de impedancia:** implementar una relación de impedancia en tarea y registrar error, wrench y parámetros configurados.
+- **TODO — Gráfica:** comparar desplazamiento y fuerza con dos rigideces y amortiguamientos, manteniendo igual contacto.
+- **TODO — Vídeo:** perturbar el efector contra una superficie y contrastar respuesta rígida y complaciente.
+
+## <a id="a11"></a>11. Control de fuerza
+
+**Pregunta que responde:** ¿cómo regular una fuerza de contacto deseada y coordinarla con el movimiento que debe conservarse?
+
+### 🧠 Mapa del apartado
+
+```mermaid
+flowchart LR
+    A["11.1 Fuerza medida y error"] --> B["Control de fuerza e híbrido"]
+    click A "#s11-1" "Ir a regulación de fuerza"
+    click B "#s11-1" "Ir a control por ejes"
+```
+
+### 📚 Fuentes del apartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Raibert y Craig, “Hybrid Position/Force Control of Manipulators”](https://doi.org/10.1115/1.3139652) | Coordinación de restricciones de posición y fuerza en coordenadas de tarea |
+| [Khatib, “A Unified Approach for Motion and Force Control…”](https://doi.org/10.1109/JRA.1987.1087068) | Formulación operacional para tareas de movimiento y fuerzas activas |
+| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Control de fuerza e híbrido en manipuladores |
+
+### <a id="s11-1"></a>11.1. Regulación de fuerza durante el contacto
+
+Un controlador de fuerza compara una consigna $F_d$ con una fuerza medida o estimada $F$. El error $e_F=F_d-F$ se usa para ajustar el esfuerzo o movimiento del efector. La dirección de fuerza, marco, sensor y signo deben estar definidos.
+
+#### Fuerza directa y esquemas híbridos
+
+El control de fuerza puede operar en un espacio de tarea, usar realimentación de sensor o inferir esfuerzos desde otras señales. En un contacto restringido, quizá se quiera controlar posición en unas direcciones y fuerza en otras. Un esquema híbrido utiliza matrices de selección para asignar cada eje a una tarea de posición o de fuerza; esa selección solo tiene sentido en un marco de contacto definido.
+
+El control de impedancia busca una relación dinámica entre movimiento y fuerza; el control de fuerza busca regular una magnitud de fuerza. Pueden combinarse en arquitecturas más complejas, pero no deben mezclarse sus objetivos al explicar o medir una prueba.
+
+#### Sensores, límites y validez de una demo
+
+La regulación requiere una señal de fuerza adecuada y un modelo de contacto suficientemente estable. Si no hay sensor, una fuerza calculada por el simulador o un estimador debe etiquetarse como tal. La tasa de actualización, filtro, retardo y ruido alteran el lazo. Se debe fijar una consigna moderada, establecer límites y definir condición de parada.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Intentar regular una fuerza antes de que exista contacto | Diseña una fase de aproximación y una lógica de detección. |
+| Confundir fuerza de consigna, medida y estimada | Nombra cada señal y su fuente. |
+| Controlar fuerza en el marco incorrecto | Alinea el eje de control con la normal/contacto y transforma datos. |
+| Ignorar límites de esfuerzo | Satura con criterio, registra saturaciones y detén ante fuerza excesiva. |
+| Afirmar que el controlador funciona sin medir su error | Registra referencia, medición, error y comportamiento temporal. |
+
+#### 💡 Resumen
+
+El control de fuerza regula una interacción medida o estimada. Requiere contacto, marco, señal y límites explícitos; en tareas mixtas puede coordinar fuerza y movimiento por ejes.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Contacto y wrench](#s9-1) | Define fuerzas, marco y transmisión al brazo. |
+| [Impedancia](#a10) | Contrasta regulación de fuerza con diseño de respuesta dinámica. |
+| [Dinámica](Dinamica-y-control#a6) | Relaciona el wrench externo con los pares necesarios. |
+| [Gazebo y sensores](https://github.com/IvanCS-Chenfu/Gazebo/wiki) | La configuración del sensor y la simulación se explicarán en la wiki Gazebo. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Raibert y Craig, 1981](https://doi.org/10.1115/1.3139652) | Control híbrido de posición y fuerza en manipuladores. |
+| [Khatib, 1987](https://doi.org/10.1109/JRA.1987.1087068) | Control de movimiento y fuerzas en espacio operacional. |
+| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Métodos de control de fuerza y movimiento. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código, paquete de fuerza:** regular la fuerza normal ante una superficie, registrar consigna/medición/error y reportar si no existe señal válida.
+- **TODO — Gráfica:** mostrar fuerza de referencia y medida, posición del efector y saturación a lo largo del tiempo.
+- **TODO — Vídeo:** acercar el brazo a una superficie, establecer contacto y seguir una fuerza baja; la grabación debe mostrar la señal utilizada y el criterio de parada.
+
+## <a id="a12"></a>12. Contraste de cálculos con Pinocchio
+
+**Pregunta que responde:** ¿coinciden los algoritmos propios con una biblioteca independiente cuando reciben exactamente el mismo modelo y estado? Pinocchio se usa como referencia de cálculo, no como controlador.
+
+### 🧠 Mapa del apartado
+
+```mermaid
+flowchart LR
+    A["12.1 Comparar magnitudes del modelo"] --> B["12.2 Comparar la misma ley de control"]
+    click A "#s12-1" "Ir a comparación numérica"
+    click B "#s12-2" "Ir a comparación de control"
+```
+
+### 📚 Fuentes del apartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Lectura de URDF, cinemática directa, Jacobianos y algoritmos dinámicos |
+| [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Cálculo de poses y Jacobianos en marcos especificados |
+
+### <a id="s12-1"></a>12.1. Comparación de magnitudes cinemáticas y dinámicas
+
+Pinocchio representa modelos articulados y ofrece algoritmos de cinemática y dinámica, incluidos cinemática directa, Jacobianos, RNEA, CRBA y ABA. El objetivo aquí es comparar valores concretos calculados por el núcleo propio y por Pinocchio, después de preparar entradas equivalentes.
+
+#### Preparar una comparación justa
+
+Antes de medir error, ambos lados deben coincidir en:
+
+1. Modelo URDF ya expandido y datos inerciales usados.
+2. Lista, orden, tipo y valores de las articulaciones.
+3. Marco de referencia y punto del efector.
+4. Vector de gravedad, wrench externo, unidades y convención de signo.
+5. Orden de componentes del twist/wrench y tipo de Jacobiano (cuerpo o espacio).
+6. Versión del software y tolerancias numéricas.
+
+Se compararán transformaciones, Jacobianos, matriz de masa y términos dinámicos que ambas implementaciones calculen con semántica coincidente. Para la dinámica inversa es más directo comparar el par resultante. No se interpretará una diferencia aislada sin revisar primero los puntos anteriores.
+
+#### Métricas y diagnóstico
+
+Para una magnitud matricial (A), pueden registrarse error máximo absoluto y una norma relativa con denominador protegido cuando la referencia sea próxima a cero. Cada fila de resultados debe incluir robot, configuración, magnitud, marco, unidades, tolerancia y estado. Una salida que “se parece” visualmente no sustituye comparación numérica.
+
+La coincidencia no demuestra que los parámetros del URDF representen al robot físico real: demuestra consistencia entre algoritmos bajo los datos que ambos recibieron.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Comparar columnas articulares en orden diferente | Normaliza nombres y orden antes de evaluar normas. |
+| Comparar Jacobiano de cuerpo con uno espacial | Convierte marcos o compara el mismo tipo. |
+| Comparar gravedad opuesta | Comprueba vector de gravedad y signo de wrench. |
+| Calcular error relativo dividiendo entre cero | Usa tolerancia de referencia y reporta también error absoluto. |
+| Tomar Pinocchio como verdad física | Es una referencia de software; el URDF y sus parámetros también pueden estar equivocados. |
+
+#### 💡 Resumen
+
+La comparación necesita entradas, convenciones y versiones controladas. Pinocchio proporciona una referencia independiente, pero el acuerdo valida consistencia del cálculo, no la calidad física del modelo.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [MCD](Robots-manipuladores#a2) | Primera magnitud que se valida entre implementaciones. |
+| [Jacobianos](Cinematica-y-restricciones#a4) | Requieren igual marco, orden y representación. |
+| [Modelo dinámico](Dinamica-y-control#a6) | Usa inercias, gravedad y wrenches compatibles. |
+| [Trabajo Final](#trabajo-final) | Integra comparaciones reproducibles para los tres modelos. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Capacidades de URDF, cinemática y dinámica usadas como referencia. |
+| [Modern Robotics, caps. 4–8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Definición matemática de las magnitudes comparadas. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código, paquete de validación:** cargar el mismo URDF y estados en el backend propio y Pinocchio y generar reporte de diferencias por magnitud.
+- **TODO — Tabla:** registrar tolerancias previas y resultados para SCARA RRP, UR5e y Gen3.
+- **TODO — Imagen:** visualizar una discrepancia de marco deliberada y cómo cambia al corregir la convención.
+
+### <a id="s12-2"></a>12.2. Comparación de controladores con distinto cálculo de modelo
+
+Pinocchio no es una ley de control. Para evaluar su efecto en un controlador, se conserva la misma ley, consignas, ganancias, estados iniciales, simulación, límites y métricas, y solo se cambia el backend que calcula las magnitudes del modelo.
+
+#### Variables de comparación
+
+Las métricas pueden incluir error de seguimiento, sobreimpulso, esfuerzo máximo, tiempo de cálculo y violaciones de límites. El experimento debe repetir condiciones y declarar qué variables se mantienen fijas. Si una implementación usa otra frecuencia, filtro o inicialización, ya no se está aislando el efecto del backend.
+
+Una comparación puede mostrar diferencias debidas a precisión, coste computacional, parametrización o manejo de datos. No prueba que un controlador sea superior en cualquier robot o tarea; la conclusión se limita a los modelos, configuraciones y escenario probados.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Comparar una ley propia con otro controlador basado en Pinocchio | Implementa exactamente la misma ley y cambia solo las funciones del modelo. |
+| Ajustar ganancias de una variante y no de la otra | Congela los parámetros antes de ejecutar la comparación. |
+| Elegir una única trayectoria favorable | Define tareas representativas y reporta su alcance. |
+| Confundir estabilidad de la simulación con validez para hardware | Limita las conclusiones a la simulación y su modelo. |
+
+#### 💡 Resumen
+
+Una comparación de control justa conserva la ley y las condiciones y sustituye solo el cálculo del modelo. Los resultados describen el experimento, no una clasificación universal de bibliotecas.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Control de trayectorias](Dinamica-y-control#a8) | Proporciona una tarea repetible para comparar variantes. |
+| [Impedancia y fuerza](#a10) | Pueden compararse si las señales y condiciones de contacto están disponibles. |
+| [Trabajo Final](#trabajo-final) | Reúne los backends y fija protocolo de validación. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Funciones de cinemática y dinámica disponibles para el backend de referencia. |
+| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Métodos de control de movimiento y fuerza del manipulador. |
+
+#### 🔧 Recursos prácticos pendientes
+
+- **TODO — Código:** permitir elegir backend propio o Pinocchio para una misma ley y asegurar que el cambio no altere sus parámetros.
+- **TODO — Gráficas:** comparar error, esfuerzo, tiempo de cálculo y saturaciones bajo las mismas condiciones.
+- **TODO — Vídeo:** ejecutar en Gazebo la tarea elegida y sincronizar la visualización con resultados y métricas.
+
+## <a id="trabajo-final"></a>13. Trabajo Final — Modelo y control genéricos a partir de URDF
+
+> Construir un sistema didáctico que lea un modelo URDF, calcule propiedades cinemáticas y dinámicas mediante algoritmos propios y permita comprobarlas y usarlas en control.
+
+### 📌 Ficha rápida
+
+| Campo | Información |
+|---|---|
+| Requisitos | Apartados 1–12; referencias de programación, ROS 2, Gazebo y métodos matemáticos cuando hagan falta |
+| Entregable | Workspace con un núcleo común de modelo, paquetes por apartado, nodos de cálculo, pruebas y comparación con Pinocchio |
+| Modelos de validación | SCARA RRP, UR5e y Kinova Gen3 |
+| Criterio de generalidad | Algoritmos parametrizados por modelo, sin ramas especiales basadas en el nombre de esos tres robots |
+
+### 🧭 Antes de empezar
+
+El proyecto no presupone que un URDF contenga todos los datos. El lector deberá validar el modelo y explicar qué cálculo se puede realizar con la información disponible. El parser no utilizará Pinocchio para construir los resultados propios; Pinocchio tendrá un rol separado como referencia de contraste.
+
+Un archivo Xacro requiere expansión a URDF antes de que un lector de URDF estándar procese el modelo. La expansión y los comandos se explicarán o enlazarán en las wikis de ROS 2/programación, no aquí.
+
+### Objetivo
+
+Construir una capa común que lea la estructura articulada, normalice datos y ofrezca una representación independiente del robot. Sobre esa capa se organizarán nodos de MCD, MCI, Jacobianos, análisis de restricciones, dinámica y control. Cada apartado tendrá su propio paquete práctico, pero reutilizará el mismo lector/modelo para evitar divergencias.
+
+### Conceptos integrados
+
+- Estructura del manipulador, tipos de articulación y configuración.
+- MCD, MCI y Jacobianos.
+- Alcanzabilidad, singularidades, redundancia, límites y colisiones.
+- Parámetros inerciales, ecuación dinámica y gravedad.
+- Seguimiento de trayectorias y control de interacción cuando el modelo y la simulación lo permitan.
+- Diagnósticos de datos faltantes, características no admitidas y discrepancias numéricas.
+- Contraste del modelo propio con Pinocchio y posterior comparación de una misma ley de control.
+
+### Contrato de datos por cálculo
+
+| Cálculo | Datos mínimos que debe validar | Si falta información |
+|---|---|---|
+| Estructura y MCD | Árbol padre-hijo, tipo de articulación, origen, eje y cadena hasta el efector | Informar enlace/articulación y campo ausente o tipo no admitido |
+| MCI | MCD, Jacobiano o solver definido, objetivo, límites si se exige solución admisible | Informar no convergencia, objetivo no alcanzado o límites desconocidos |
+| Jacobiano | Tipos de articulación, ejes, orígenes, configuración y marco de salida | Indicar configuración/marco/campo que impide construir la columna |
+| Dinámica | Masas, centros de masa, tensores de inercia, cadena y gravedad; velocidades/aceleraciones según algoritmo | No fabricar inercias; señalar enlaces y datos ausentes y permitir cálculos cinemáticos independientes |
+| Colisión | Geometrías de colisión y pares de cuerpos a comprobar | Informar enlaces sin geometría o configuración de colisión incompleta |
+| Control | Estado/medición, referencia, tipo de comando admitido, límites y periodo de ejecución | No iniciar o detener de forma diagnóstica si falta una señal o interfaz necesaria |
+
+El alcance general se limitará a URDF válido con características compatibles con el lector y los algoritmos. El sistema debe reportar tipos de articulación, extensiones o semánticas que todavía no soporte; no afirmará que maneja todo URDF mientras no se haya validado esa compatibilidad.
+
+### Desarrollo previsto
+
+1. Leer y validar el URDF, construir el árbol y documentar articulaciones/efector.
+2. Calcular MCD y comparar con posturas de referencia.
+3. Resolver MCI con un método numérico genérico, indicando tolerancias, límites y estado.
+4. Calcular y validar Jacobianos y magnitudes de singularidad.
+5. Calcular términos dinámicos y gravedad solo cuando los parámetros estén disponibles y pasen las comprobaciones definidas.
+6. Ejecutar referencias y controladores bajo condiciones controladas.
+7. Repetir el mismo flujo para SCARA RRP, UR5e y Gen3.
+8. Comparar magnitudes con Pinocchio; después, ejecutar la misma ley de control con ambos backends y conservar las mismas condiciones.
+
+### Validación y resultados esperados
+
+Cada comparación debe guardar modelo/versión, configuración, unidades, marcos, datos de gravedad, tolerancia, resultado y estado del algoritmo. Las pruebas comprobarán casos simples, propiedades numéricas y resultados frente a la referencia independiente. Para control se fijarán consignas, ganancias, simulación, límites y métricas antes de comparar.
+
+El éxito no significa que cualquier URDF imaginable o cualquier simulador esté validado. Significa que la compatibilidad implementada está delimitada, los tres modelos previstos pasan las pruebas acordadas, los fallos de información se diagnostican y las diferencias restantes se explican.
+
+### Código y recursos
+
+- **TODO — Workspace y paquetes:** crear el componente común de modelo/URDF y un paquete práctico por apartado; documentar dependencias en las wikis de programación y ROS 2.
+- **TODO — Pruebas:** diseñar casos unitarios para MCD, MCI, Jacobianos, dinámica, datos incompletos y características no soportadas.
+- **TODO — Comparador:** implementar evaluación propia/Pinocchio para matrices, vectores y pares bajo entradas idénticas.
+- **TODO — Comparación de control:** usar una única ley con backends intercambiables y métricas reproducibles.
+
+### Vídeo
+
+- **TODO — Grabación del usuario:** mostrar el selector de los tres modelos, la lectura del URDF, resultados de MCD/MCI/Jacobiano/dinámica y un movimiento de control; cerrar con gráficas de comparación propia/Pinocchio y un caso de error diagnóstico.
+
+### Posibles ampliaciones
+
+- Añadir otros modelos URDF tras definir pruebas y compatibilidad para sus articulaciones.
+- Incorporar parámetros dinámicos identificados experimentalmente y comparar su efecto frente a valores de catálogo.
+- Extender a efectores y sensores adicionales, manteniendo separados cálculo matemático e integración de herramientas.
+
+### Cierre
+
+El proyecto conecta estructura, cinemática, dinámica, restricciones e interacción. Su principio central es separar el algoritmo del robot concreto, validar los datos de entrada y hacer explícita cada convención. Una biblioteca externa sirve como contraste, mientras que el cálculo propio mantiene una ruta independiente.
+
+### 📚 Fuentes
+
+| Fuente utilizada | Decisión o concepto respaldado |
+|---|---|
+| [`urdfdom`](https://github.com/ros/urdfdom) | Estructura y versiones del formato URDF y clases de articulación representables. |
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Algoritmos independientes de cinemática y dinámica previstos para comparación. |
+| [Modern Robotics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Definiciones matemáticas de cinemática, Jacobianos, dinámica y control integradas en las pruebas. |
+
+---
+
+## 🧭 Navegación
+
+- ⬅️ [Dinámica y control](Dinamica-y-control)
+- 🏠 [Inicio de esta wiki](Home)
