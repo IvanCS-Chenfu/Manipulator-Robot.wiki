@@ -110,6 +110,6 @@ Se prevé un paquete práctico por apartado, con nodos que permitan observar los
 
 ## 🌐 Accesos
 
-- 🏠 [Wiki principal del ecosistema](https://github.com/IvanCS-Chenfu/IvanCS-Chenfu/wiki)
+- 🏠 [Wiki principal](https://github.com/IvanCS-Chenfu/IvanCS-Chenfu/wiki)
 - 💻 [Repositorio Manipulator-Robot](https://github.com/IvanCS-Chenfu/Manipulator-Robot)
 - 🧭 [Inicio de esta wiki](Home)
