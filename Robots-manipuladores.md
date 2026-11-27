@@ -611,7 +611,6 @@ Cada columna muestra el mismo brazo en una configuración distinta. Los marcos D
 
 Las imágenes son diagramas 3D generados por [`mcd_frames.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/mcd_frames.py). En cada caso se conserva la geometría DH1 y se actualizan la posición y orientación de los marcos con la configuración indicada. Sirven para comprobar visualmente que los marcos siguen la articulación que se ha movido; la prueba numérica independiente queda pendiente.
 
-- **TODO — Vídeo:** grabar una postura deliberadamente mal configurada en el modelo y mostrar cómo una prueba numérica detecta la discrepancia.
 
 ---
 
