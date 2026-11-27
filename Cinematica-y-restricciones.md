@@ -14,9 +14,9 @@
 
 - [4. Jacobianos](#a4)
 
-  - [4.1. Jacobiano geométrico y velocidad del efector](#s4-1)
+  - [4.1. Tres formas de construir el Jacobiano](#s4-1)
 
-  - [4.2. Validación numérica del Jacobiano](#s4-2)
+  - [4.2. Diferencias finitas y validación del Jacobiano](#s4-2)
 
 - [5. Espacio de trabajo, singularidades, redundancia y restricciones](#a5)
 
@@ -100,7 +100,7 @@ La separación reduce un problema de pose a dos problemas más sencillos —posi
 
 Los métodos analíticos pueden producir ramas de solución en forma cerrada para estructuras con geometría favorable. Son útiles para enumerar soluciones, pero dependen de la estructura y pueden ser laboriosos de derivar. Los métodos geométricos ofrecen una manera visual de construir esas relaciones; tampoco son una receta universal.
 
-Los métodos numéricos parten de una configuración semilla y la corrigen iterativamente para reducir el error entre la pose actual y la deseada. Para elegir el cambio articular necesitan la relación local entre movimiento articular y movimiento del efector, que se expresará mediante el Jacobiano en el apartado 4.1. En esta primera explicación se deja planteado ese vínculo, sin desarrollar todavía un ejemplo de iteración con Jacobiano. Después de completar el apartado 4, se volverá aquí para resolver y analizar un caso. Una semilla distinta puede conducir a otra rama o a otro resultado; por eso se informan la tolerancia, el estado de convergencia y el motivo de fallo.
+Los métodos numéricos parten de una configuración semilla y la corrigen iterativamente para reducir el error entre la pose actual y la deseada. Para elegir el cambio articular necesitan la relación local entre movimiento articular y movimiento del efector, que se desarrolla en el apartado 4.1. En esta primera explicación se deja planteado ese vínculo, sin desarrollar todavía un ejemplo de iteración con Jacobiano. El siguiente paso será volver aquí para resolver y analizar un caso con el Jacobiano ya explicado. Una semilla distinta puede conducir a otra rama o a otro resultado; por eso se informan la tolerancia, el estado de convergencia y el motivo de fallo.
 
 #### ⚠️ Errores frecuentes
 
@@ -197,7 +197,7 @@ La MCI numérica combina error de pose, MCD y una relación local entre cambios 
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Retomar tras el apartado 4:** completar aquí la actualización iterativa con el Jacobiano desarrollado y resolver un ejemplo paso a paso, mostrando error de posición y orientación, semilla, amortiguamiento, límites y criterio de parada.
+- **TODO — Al retomar MCI 3.2:** completar aquí la actualización iterativa con el Jacobiano explicado y resolver un ejemplo paso a paso, mostrando error de posición y orientación, semilla, amortiguamiento, límites y criterio de parada.
 - **TODO — Código:** implementar un solver iterativo con semillas, amortiguamiento, límites, máximo de iteraciones y estado explícito de éxito/fallo.
 - **TODO — Gráfica:** visualizar el error de posición y orientación por iteración para casos de convergencia y fallo.
 - **TODO — Vídeo:** comparar una pose resuelta desde dos semillas y mostrar un caso en que el solver no converge o el objetivo está fuera del espacio alcanzable.
@@ -210,7 +210,7 @@ La MCI numérica combina error de pose, MCD y una relación local entre cambios 
 
 ```mermaid
 flowchart LR
-    A["4.1 Construcción geométrica"] --> B["4.2 Comprobación por diferencias finitas"]
+    A["4.1 Derivaciones analítica, geométrica y por velocidades"] --> B["4.2 Diferencias finitas y validación"]
     click A "#s4-1" "Ir al Jacobiano"
     click B "#s4-2" "Ir a la validación"
 ```
@@ -219,44 +219,114 @@ flowchart LR
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 5: Velocity Kinematics and Statics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos de espacio/cuerpo, estática y análisis de singularidades |
+| [Modern Robotics, cap. 5: Velocity Kinematics and Statics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/velocity-kinematics-and-statics/) | Derivación por diferenciación, Jacobianos de espacio/cuerpo, estática y análisis de singularidades |
+| [Cinemática diferencial, UPC](https://sir.upc.edu/projects/kinematics_dynamics_control_practicals/differential_kinematics/index.html) | Construcción geométrica con ejes y comparación entre Jacobiano analítico y geométrico |
 | [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Cálculo de Jacobianos espaciales en marcos locales o del mundo |
 
-### <a id="s4-1"></a>4.1. Jacobiano geométrico y velocidad del efector
+### <a id="s4-1"></a>4.1. Tres formas de construir el Jacobiano
 
-Para movimientos pequeños, el Jacobiano transforma velocidades articulares en velocidad instantánea de la herramienta. Usaremos un vector con componentes lineales primero y angulares después, $V=[v^T,\omega^T]^T$, salvo que una biblioteca utilice otro orden; al comparar, hay que reordenar de forma explícita.
-
-$$
-V = J(q)\dot q.
-$$
-
-Si la tarea solo especifica posición, $J$ puede tener tres filas. Para pose completa se requieren tres componentes lineales y tres angulares. El número de columnas corresponde a las variables articulares independientes que el modelo admite.
-
-#### Columnas para articulaciones comunes
-
-Expresando ejes y puntos en un mismo marco, la columna de una articulación revoluta con eje unitario $z_i$ que pasa por $o_i$ es
+El Jacobiano describe cómo cambia localmente la tarea del efector cuando cambian las articulaciones. Para una pose completa, adoptaremos el twist con velocidad lineal primero y angular después, $V=[v^T,\omega^T]^T$, expresado en el marco base. La convención puede variar entre libros y bibliotecas: antes de comparar matrices hay que igualar el marco, el orden de filas, las unidades y el punto cuya velocidad lineal se representa.
 
 $$
-J_i = \begin{bmatrix}z_i\times(p_E-o_i)\\z_i\end{bmatrix}.
+V = J_G(q)\dot q.
 $$
 
-Para una articulación prismática con eje unitario $z_i$, la columna es
+Si la tarea solo especifica posición, el Jacobiano de tarea puede tener tres filas; para una pose rígida completa se usan tres componentes lineales y tres angulares. El número de columnas corresponde a las variables articulares independientes. Hay dos objetos relacionados que conviene distinguir:
+
+- El **Jacobiano analítico** transforma velocidades articulares en tasas de cambio de las coordenadas elegidas para representar la tarea, por ejemplo posición más ángulos de Euler.
+- El **Jacobiano geométrico** transforma velocidades articulares en velocidad lineal y velocidad angular físicas, reunidas en un twist.
+
+En un problema plano donde la orientación se representa con un único ángulo, ambas descripciones coinciden en la componente angular. En 3D no se debe asumir que las tasas de roll, pitch y yaw son iguales a las componentes de $\omega$: la relación depende de la orientación. La elección del Jacobiano debe corresponder al error y la velocidad que usará la aplicación.
+
+#### Diferenciación de la cinemática directa
+
+Si la tarea se escribe como una función de coordenadas $x=f(q)$, se deriva cada componente con respecto a cada articulación. La regla de la cadena da
 
 $$
-J_i = \begin{bmatrix}z_i\\0\end{bmatrix}.
+\dot x = \frac{\partial f}{\partial q}\dot q,
+\qquad J_A(q)=\frac{\partial f}{\partial q}.
 $$
 
-Aquí $p_E$ es la posición del efector y el bloque inferior angular usa la velocidad angular $\omega$. Para una articulación fija no existe una columna móvil. Otras articulaciones multieje requieren definir cómo se parametriza su velocidad.
+El subíndice $A$ indica el Jacobiano analítico. Como ejemplo común para los otros métodos, consideremos un brazo plano 2R con longitudes $l_1,l_2$ y ángulos $q_1,q_2$. Su efector tiene
+
+$$
+\begin{aligned}
+x &= l_1\cos q_1+l_2\cos(q_1+q_2),\\
+y &= l_1\sin q_1+l_2\sin(q_1+q_2),\\
+\phi &= q_1+q_2.
+\end{aligned}
+$$
+
+Al derivar $f(q)=[x,y,\phi]^T$ respecto a $q=[q_1,q_2]^T$ se obtiene
+
+$$
+J_A(q)=
+\begin{bmatrix}
+-l_1\sin q_1-l_2\sin(q_1+q_2) & -l_2\sin(q_1+q_2)\\
+l_1\cos q_1+l_2\cos(q_1+q_2) & l_2\cos(q_1+q_2)\\
+1 & 1
+\end{bmatrix}.
+$$
+
+Sus filas corresponden a $\dot x,\dot y,\dot\phi$, y sus columnas a $\dot q_1,\dot q_2$. Esta derivación es directa cuando la cinemática está escrita en coordenadas sencillas; en robots espaciales, la parametrización de la orientación requiere cuidado.
+
+#### Construcción geométrica desde los ejes articulares
+
+El método geométrico obtiene la contribución instantánea de cada articulación usando su eje y su posición. Para construir una columna, expresa todos los ejes y puntos en el mismo marco. Si $z_i$ es el eje unitario de la articulación $i$, $o_i$ un punto de ese eje y $p_E$ la posición del efector, para una revoluta:
+
+$$
+J_{G,i}=\begin{bmatrix}z_i\times(p_E-o_i)\\z_i\end{bmatrix}.
+$$
+
+Para una prismática:
+
+$$
+J_{G,i}=\begin{bmatrix}z_i\\0\end{bmatrix}.
+$$
+
+Una revoluta produce velocidad angular $z_i\dot q_i$; el punto del efector se mueve tangente a su trayectoria, con velocidad $z_i\times(p_E-o_i)\dot q_i$. Una prismática traslada el eslabón a lo largo del eje, por lo que aporta velocidad lineal $z_i\dot q_i$ y ninguna velocidad angular. Una articulación fija no aporta columna móvil.
+
+En el brazo 2R plano, los dos ejes son paralelos al eje $z$. Si $o_1$ es el primer joint y $o_2$ el codo, sus columnas en las coordenadas planas $[v_x,v_y,\omega_z]^T$ son
+
+$$
+J_{G,1}=\begin{bmatrix}-y\\x\\1\end{bmatrix},\qquad
+J_{G,2}=\begin{bmatrix}-l_2\sin(q_1+q_2)\\l_2\cos(q_1+q_2)\\1\end{bmatrix}.
+$$
+
+Al ponerlas como columnas se recupera la matriz del ejemplo por diferenciación. El ejemplo permite ver que cada columna responde a la pregunta «¿qué velocidad del efector produce una velocidad articular unitaria, dejando las demás en cero?».
+
+#### Derivación mediante propagación de velocidades
+
+La tercera forma sigue cómo viajan las velocidades desde la base a través de la cadena. Para una cadena serial con base fija, la velocidad angular de un eslabón incorpora las contribuciones de sus articulaciones revolutas; la velocidad lineal de un punto desplazado desde $o_i$ incluye el término de cuerpo rígido $\omega_i\times(p_E-o_i)$. Para cada articulación se calcula su contribución en el efector y luego se suman las contribuciones:
+
+$$
+v_E=\sum_{i\in R}\bigl(z_i\times(p_E-o_i)\bigr)\dot q_i
++\sum_{i\in P}z_i\dot q_i,
+\qquad
+\omega_E=\sum_{i\in R}z_i\dot q_i,
+$$
+
+donde $R$ y $P$ son los conjuntos de articulaciones revolutas y prismáticas móviles. Al separar los coeficientes de cada $\dot q_i$ aparecen las columnas geométricas de la sección anterior. Por eso «propagar velocidades» es una derivación o procedimiento de cálculo del Jacobiano geométrico, no un tercer tipo de matriz independiente.
+
+Para el 2R, la misma idea queda en
+
+$$
+v_E=\bigl(z\times(p_E-o_1)\bigr)\dot q_1+
+\bigl(z\times(p_E-o_2)\bigr)\dot q_2,
+\qquad \omega_{E,z}=\dot q_1+\dot q_2.
+$$
+
+Este procedimiento se extiende a cadenas largas calculando en cada articulación el eje y el origen transformados al marco de cálculo. La formulación con ejes helicoidales y Jacobianos de espacio o cuerpo sistematiza ese transporte de velocidades; el resultado depende del marco elegido, no del movimiento físico descrito.
 
 #### Interpretación y estática
 
-Cada columna indica el twist instantáneo que produciría una velocidad unitaria en la articulación correspondiente. El Jacobiano también relaciona fuerzas y pares por dualidad de potencia. Si $W=[f^T,m^T]^T$ es un wrench expresado en el marco compatible,
+Cada columna indica el twist instantáneo producido por una velocidad unitaria en su articulación. El Jacobiano también relaciona fuerzas y pares por dualidad de potencia. Si $W=[f^T,m^T]^T$ es un wrench expresado en el marco compatible,
 
 $$
-\tau = J^T W.
+\tau = J_G^T W.
 $$
 
-La ecuación no requiere invertir el Jacobiano. La orientación del marco y el orden de componentes de twist/wrench deben coincidir; si no, la multiplicación puede dar valores numéricos sin significado físico.
+Esta relación usa el Jacobiano geométrico y un wrench compatible con su convención de twist. No requiere invertir $J$. Si se mezclan marco, orden lineal/angular o punto de referencia, la multiplicación puede dar números sin significado físico.
 
 #### ⚠️ Errores frecuentes
 
@@ -265,12 +335,14 @@ La ecuación no requiere invertir el Jacobiano. La orientación del marco y el o
 | Mezclar marco de ejes y marco del punto final | Expresa $z_i$, $o_i$ y $p_E$ en el mismo marco antes del producto vectorial. |
 | Cambiar el orden lineal/angular sin avisar | Documenta la convención y reordena al cruzar interfaces de software. |
 | Usar el Jacobiano como una matriz constante | Recalcula $J(q)$ al cambiar la configuración. |
-| Invertir $J$ para mapear fuerza a par | Usa $J^T$ con wrench y marcos compatibles. |
+| Tratar el Jacobiano analítico y el geométrico como intercambiables en 3D | Comprueba qué representa la parte angular y usa la conversión adecuada para la parametrización de orientación. |
+| Contar la propagación de velocidades como una matriz distinta | Reconoce que produce el Jacobiano geométrico al reunir las contribuciones de las articulaciones. |
+| Invertir $J$ para mapear fuerza a par | Usa $J_G^T$ con wrench y marcos compatibles. |
 | Ignorar articulaciones prismáticas | Su columna aporta velocidad lineal en su eje y velocidad angular nula. |
 
 #### 💡 Resumen
 
-El Jacobiano conecta velocidades de articulación con velocidades del efector. Sus columnas se construyen desde los ejes y orígenes de las articulaciones; su interpretación exige indicar marco y orden de componentes.
+El Jacobiano puede derivarse diferenciando la cinemática directa o construirse desde la geometría y la propagación de velocidades. Estas últimas dos describen el mismo Jacobiano geométrico desde perspectivas equivalentes. Marco, representación de orientación y orden de componentes determinan qué matriz se está usando.
 
 #### 🔗 Contenido relacionado
 
@@ -284,36 +356,67 @@ El Jacobiano conecta velocidades de articulación con velocidades del efector. S
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos de velocidad y dualidad estática de fuerzas/pares. |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/velocity-kinematics-and-statics/) | Derivación por diferenciación, Jacobiano geométrico y dualidad estática de fuerzas/pares. |
+| [Cinemática diferencial, UPC](https://sir.upc.edu/projects/kinematics_dynamics_control_practicals/differential_kinematics/index.html) | Construcción geométrica y relación entre Jacobiano analítico y geométrico. |
 | [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Convenciones local y global para Jacobianos espaciales. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código, paquete Jacobianos:** calcular $J(q)$, evaluar velocidades y guardar marco, orden y dimensiones del resultado en cada modelo.
-- **TODO — Diagrama:** representar una columna revoluta y una prismática para explicar sus aportaciones lineal y angular.
-- **TODO — Vídeo:** mover joints a velocidad conocida y comparar la velocidad del efector con la predicción $J\dot q$.
+- **TODO — Código, paquete Jacobianos:** calcular las formas analítica y geométrica cuando la representación esté definida, evaluar $J\dot q$ y registrar marco, orden y dimensiones para los tres robots.
+- **TODO — Diagrama:** comparar en un brazo plano 2R la derivación por diferenciación, las columnas geométricas y la propagación de velocidades; añadir una articulación prismática para contrastar sus aportaciones.
+- **TODO — Vídeo:** mover joints a velocidades conocidas y comparar la velocidad observada del efector con la predicción del Jacobiano, mostrando qué marco y convención se usan.
 
-### <a id="s4-2"></a>4.2. Validación numérica del Jacobiano
+### <a id="s4-2"></a>4.2. Diferencias finitas y validación del Jacobiano
 
-El Jacobiano es una derivada local del MCD. Se puede comprobar comparando su predicción con el cambio de pose producido por una perturbación pequeña de la configuración.
+La diferenciación numérica aproxima las columnas del Jacobiano perturbando una articulación y observando cuánto cambia la salida del MCD. No es una cuarta definición de Jacobiano: aproxima numéricamente la derivada de la función elegida. Es útil para validar las derivaciones analítica y geométrica y para sistemas donde solo se puede consultar la cinemática directa.
 
-#### Diferencias finitas
+#### Diferencias hacia delante y centradas
 
-Para la posición del efector $p(q)$, la columna $i$ puede aproximarse mediante
-
-$$
-J_{p,i}(q) \approx \frac{p(q+\varepsilon e_i)-p(q)}{\varepsilon}.
-$$
-
-Una diferencia centrada usa las evaluaciones a ambos lados y suele reducir el error de truncamiento:
+Sea $f(q)$ la salida de tarea usada para el Jacobiano y $e_i$ el vector que selecciona la articulación $i$. La diferencia hacia delante aproxima la columna $i$ como
 
 $$
-J_{p,i}(q) \approx \frac{p(q+\varepsilon e_i)-p(q-\varepsilon e_i)}{2\varepsilon}.
+J_i(q) \approx \frac{f(q+\varepsilon e_i)-f(q)}{\varepsilon}.
 $$
 
-Para orientación no se deben restar sin más ángulos de Euler que pueden envolver o cambiar de parametrización. Debe usarse una diferencia de orientación compatible con la convención de twist adoptada.
+La diferencia centrada evalúa ambos lados de la configuración y, para una función suave, reduce el error de truncamiento:
 
-El tamaño ε importa: si es grande, la aproximación deja de ser local; si es demasiado pequeño, redondeo y precisión finita dominan. La validación debe barrer varios valores y configuraciones.
+$$
+J_i(q) \approx \frac{f(q+\varepsilon e_i)-f(q-\varepsilon e_i)}{2\varepsilon}.
+$$
+
+En el ejemplo 2R, $f(q)=[x(q),y(q),\phi(q)]^T$, por lo que se puede comparar cada columna numérica con la matriz obtenida en 4.1. Al restar $\phi$, se toma la diferencia angular principal para evitar un salto artificial al cruzar $-\pi/\pi$. Si se usa el Jacobiano geométrico espacial, la diferencia de posición aproxima la parte lineal. Para su parte angular, se calcula la rotación relativa entre las poses perturbada y original y se expresa como un vector eje-ángulo; no se restan directamente matrices de rotación.
+
+Para una perturbación hacia delante en el marco base, puede escribirse
+
+$$
+J_{\omega,i}^{s}(q)\approx
+\frac{\boldsymbol{\phi}\left(R(q+\varepsilon e_i)R(q)^T\right)}{\varepsilon},
+$$
+
+donde $\boldsymbol{\phi}(R)$ devuelve el vector de rotación equivalente a $R$. Para una diferencia centrada en el marco base, se usa
+
+$$
+J_{\omega,i}^{s}(q)\approx
+\frac{\boldsymbol{\phi}\left(R(q+\varepsilon e_i)R(q-\varepsilon e_i)^T\right)}{2\varepsilon}.
+$$
+
+En el marco del efector cambia el orden de la rotación relativa; debe coincidir con la convención del Jacobiano que se valida.
+
+#### Elección del paso y lectura del error
+
+El paso $\varepsilon$ crea un compromiso. Si es grande, el cambio ya no representa bien el comportamiento local; si es demasiado pequeño, la resta de valores casi iguales amplifica el redondeo. La diferencia centrada suele ser más precisa para pasos adecuados, aunque requiere dos evaluaciones por columna. Si una articulación está en un límite y una de las perturbaciones no es admisible, se usa una diferencia unilateral o se elige otra configuración.
+
+Para validar, se compara $J(q)\dot q$ con el cambio de tarea obtenido al avanzar una pequeña cantidad en la dirección $\dot q$. La comparación debe usar el mismo marco, convención angular, punto del efector, orden de componentes y unidades. Repetir con varias configuraciones y varios pasos permite distinguir un error de fórmula de una perturbación mal elegida.
+
+Para una salida de tarea en coordenadas $f(q)$, una comprobación direccional es
+
+$$
+V_{\mathrm{FD}}(\varepsilon)=\frac{f(q+\varepsilon\dot q)-f(q)}{\varepsilon}.
+$$
+
+Se compara con $J_A(q)\dot q$.
+
+En un robot con articulaciones revolutas y prismáticas, el paso de cada coordenada debe respetar sus unidades (radianes o metros); el mismo valor numérico no representa necesariamente una perturbación comparable.
 
 #### ⚠️ Errores frecuentes
 
@@ -323,10 +426,11 @@ El tamaño ε importa: si es grande, la aproximación deja de ser local; si es d
 | Escoger un único ε | Repite con varios pasos y busca una región estable del error. |
 | Perturbar un joint más allá de sus límites y no anotarlo | Valida la derivada local en el dominio permitido o marca el ensayo como inválido. |
 | Comparar vectores de marcos distintos | Transporta ambos resultados al mismo marco antes de calcular la diferencia. |
+| Restar directamente matrices de rotación o ángulos que envuelven | Calcula una rotación relativa y expresa su incremento con la convención angular acordada. |
 
 #### 💡 Resumen
 
-Las diferencias finitas ofrecen una referencia independiente para validar derivadas del MCD. La orientación, el marco y el tamaño de perturbación deben tratarse de forma explícita.
+La diferenciación numérica aproxima cada columna del Jacobiano mediante perturbaciones del MCD. Las diferencias centradas suelen reducir el error de truncamiento, pero el paso, los límites, la orientación y el marco deben tratarse explícitamente.
 
 #### 🔗 Contenido relacionado
 
@@ -340,13 +444,14 @@ Las diferencias finitas ofrecen una referencia independiente para validar deriva
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Derivación e interpretación del Jacobiano de manipulador. |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/velocity-kinematics-and-statics/) | Derivación e interpretación del Jacobiano de manipulador. |
+| [SciPy, `differentiate.derivative`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.differentiate.derivative.html) | Diferencias finitas, variación del tamaño de paso, diferencias centrales y pérdida de precisión con pasos no resolubles. |
 | [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Salidas de Jacobianos para comparación independiente. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código:** comparar $J\dot q$ con una derivada numérica de la pose en varias configuraciones y automatizar tolerancias.
-- **TODO — Gráfica:** mostrar error de derivada frente al tamaño de perturbación, separando parte lineal y angular.
+- **TODO — Código:** comparar las columnas analíticas/geométricas con diferencias finitas en varias configuraciones, calcular el error por parte lineal y angular y barrer varios tamaños de paso.
+- **TODO — Gráfica:** mostrar error de derivada frente al tamaño de perturbación para diferencias hacia delante y centradas, separando parte lineal y angular.
 - **TODO — Vídeo:** superponer la velocidad predicha y la observada en la simulación, destacando una configuración mal condicionada.
 
 ## <a id="a5"></a>5. Espacio de trabajo, singularidades, redundancia y restricciones

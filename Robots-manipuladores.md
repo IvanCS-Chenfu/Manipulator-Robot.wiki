@@ -39,9 +39,9 @@ No necesitas saber programación, ROS 2, Gazebo ni álgebra matricial para segui
 
 - [4. Jacobianos](Cinematica-y-restricciones#a4)
 
-  - [4.1. Jacobiano geométrico y velocidad del efector](Cinematica-y-restricciones#s4-1)
+  - [4.1. Tres formas de construir el Jacobiano](Cinematica-y-restricciones#s4-1)
 
-  - [4.2. Validación numérica del Jacobiano](Cinematica-y-restricciones#s4-2)
+  - [4.2. Diferencias finitas y validación del Jacobiano](Cinematica-y-restricciones#s4-2)
 
 - [5. Espacio de trabajo, singularidades, redundancia y restricciones](Cinematica-y-restricciones#a5)
 
