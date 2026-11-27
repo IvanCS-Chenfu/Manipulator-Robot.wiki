@@ -181,7 +181,7 @@ El **efector final** es la herramienta o punto de referencia que realiza la tare
 
 #### Tres estructuras de referencia
 
-Los tres brazos de referencia permiten comparar estructuras distintas: el SCARA RRP tiene 3 DoF (dos articulaciones rotacionales y una prismática), el UR5e tiene 6 DoF y el Kinova Gen3 tiene 7 DoF. Las capturas se tomaron en Gazebo con la simulación pausada para conservar la postura inicial. Los diagramas con los sistemas de referencia de cada joint se desarrollarán en [2.1, MCD](#s2-1) y [3.1, MCI](Cinematica-y-restricciones#s3-1), donde se verá cómo participa cada grado de libertad en los cálculos. **TODO:** al desarrollar esos subapartados, comprobar que cada enlace lleva al lugar donde se muestran los diagramas de los joints anunciados aquí.
+Los tres brazos de referencia permiten comparar estructuras distintas: el SCARA RRP tiene 3 DoF (dos articulaciones rotacionales y una prismática), el UR5e tiene 6 DoF y el Kinova Gen3 tiene 7 DoF. Las capturas se tomaron en Gazebo con la simulación pausada para conservar la postura inicial. Los diagramas de [2.1, MCD](#s2-1) muestran sus ejes articulares y los marcos DH clásica y modificada; en [3.1, MCI](Cinematica-y-restricciones#s3-1) se verá cómo participa cada grado de libertad al buscar configuraciones que alcancen una pose.
 
 ![SCARA RRP de 3 DoF en Gazebo, sobre la mesa y con la simulación pausada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/1-Introduccion/scara-3dof-gazebo.png)
 
@@ -227,7 +227,7 @@ Un manipulador se modela como enlaces unidos por articulaciones. La configuraci�
 
 ### <a id="s1-2"></a>1.2. Configuración, estado y límites
 
-La **configuración** $q$ reúne las variables articulares que determinan la postura del brazo. En el SCARA RRP, por ejemplo, $q=(\theta_1,\theta_2,d_3)^T$: dos coordenadas angulares y una distancia. El [MCD, subapartado 2.1](#s2-1), usa esa configuración para calcular la pose del efector final. **TODO:** al desarrollar 2.1, comprobar que el enlace lleva a la explicación de cómo se obtiene esa pose. Cuando el brazo se mueve, estas variables cambian con el tiempo: $q(t)$ describe la configuración, $\dot q(t)$ sus velocidades articulares y $\ddot q(t)$ sus aceleraciones.
+La **configuración** $q$ reúne las variables articulares que determinan la postura del brazo. En el SCARA RRP, por ejemplo, $q=(\theta_1,\theta_2,d_3)^T$: dos coordenadas angulares y una distancia. El [MCD, subapartado 2.1](#s2-1), usa esa configuración para calcular la pose del efector final. Cuando el brazo se mueve, estas variables cambian con el tiempo: $q(t)$ describe la configuración, $\dot q(t)$ sus velocidades articulares y $\ddot q(t)$ sus aceleraciones.
 
 El **estado** reúne las variables necesarias para describir el sistema en un modelo de movimiento. Según el modelo, puede bastar la configuración o pueden incluirse también las velocidades. La aceleración y el par o fuerza articular $\tau$ tienen papeles distintos: $\ddot q$ describe cómo cambia la velocidad, mientras que $\tau$ representa un esfuerzo aplicado. Su papel en el movimiento se desarrolla en la [ecuación dinámica, subapartado 6.1](Dinamica-y-control#s6-1). **TODO:** al desarrollar 6.1, comprobar que el enlace amplía correctamente la relación entre movimiento y esfuerzo articular. No conviene llamar “estado” a todas estas magnitudes por igual.
 
@@ -300,47 +300,134 @@ flowchart LR
 
 ### <a id="s2-1"></a>2.1. De la configuración a la pose del efector final
 
-La pose de un cuerpo rígido combina posición y orientación. Al asignar un marco a la base y otro a la herramienta, la cinemática directa calcula la transformación que expresa la pose del segundo respecto al primero.
+El **Modelo Cinemático Directo (MCD)** responde a esta pregunta: dada una configuración articular, ¿qué pose tiene el efector final respecto a la base? Para responderla hay que describir la geometría de los eslabones, identificar los ejes articulares y componer las transformaciones en un orden coherente. Aquí estudiaremos dos convenciones de Denavit–Hartenberg (DH): la **clásica o estándar**, llamada **DH1** en esta wiki, y la **modificada**, llamada **DH2**. Los nombres DH1 y DH2 son etiquetas locales; en las fuentes se encontrarán como *standard/classic DH* y *modified DH*.
 
-#### Cadena cinemática
+#### De la geometría a los ejes articulares
 
-Para una cadena de $n$ articulaciones, el cálculo compone las transformaciones locales de los enlaces. Con una convención de marcos declarada,
+Empezamos con un croquis de cada brazo y sus distancias cinemáticas. Las cotas describen la distancia entre ejes y los desplazamientos entre marcos, no el tamaño exterior de las carcasas.
+
+| Robot | Cadena cinemática isométrica |
+|---|---|
+| SCARA RRP | ![Vista isométrica del SCARA RRP con los eslabones como líneas finas, cilindros de joint y longitudes de los dos tramos](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara-cinematica.svg) |
+| UR5e | ![Vista isométrica del UR5e con eslabones lineales, seis cilindros revolutos y distancias nominales entre ejes](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e-cinematica.svg) |
+| Kinova Gen3 | ![Vista isométrica del Kinova Gen3 con eslabones lineales, siete cilindros revolutos y distancias entre ejes](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3-cinematica.svg) |
+
+Cada vista reúne eslabones, joints y distancias en un solo croquis isométrico. Las líneas finas conectan los ejes articulares; los cilindros marcan los joints revolutos y las flechas rojas indican el giro. En el SCARA, el tercer joint es prismático y se representa con una flecha de desplazamiento. Las claves L1, L2, etc. conectan cada tramo con su distancia nominal en la leyenda. Las dimensiones del UR5e y del Gen3 proceden de sus fabricantes; el SCARA RRP es el modelo didáctico de esta wiki.
+
+#### DH1: convención clásica
+
+La convención clásica coloca el eje $z_{i-1}$ sobre el eje del joint $i$. El eje $x_i$ se elige sobre la normal común entre $z_{i-1}$ y $z_i$; si los ejes se cortan, existen varias elecciones posibles para esa normal. Los cuatro parámetros describen los movimientos entre marcos consecutivos:
+
+![Diagrama de los parámetros DH clásicos: θᵢ y dᵢ se refieren al eje zᵢ₋₁; aᵢ y αᵢ describen la normal común y el giro entre zᵢ₋₁ y zᵢ.](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/parametros_dh1.png)
+
+| Parámetro | Significado en DH clásica |
+|---|---|
+| $\theta_i$ | Giro alrededor de $z_{i-1}$, desde $x_{i-1}$ hasta $x_i$. |
+| $d_i$ | Desplazamiento a lo largo de $z_{i-1}$. |
+| $a_i$ | Distancia entre $z_{i-1}$ y $z_i$, medida sobre $x_i$. |
+| $\alpha_i$ | Giro de $z_{i-1}$ a $z_i$ alrededor de $x_i$. |
+
+Figura: [“Classic-DHparameters.png”](https://commons.wikimedia.org/wiki/File:Classic-DHparameters.png), de Ollydbg, con licencia [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Se muestra sin modificaciones.
+
+En la figura clásica, $a_i$ es la longitud de la normal común entre los dos ejes $z$; $\alpha_i$ es su giro relativo alrededor de esa normal. $d_i$ y $\theta_i$ se miden respecto al eje $z_{i-1}$: uno es un desplazamiento y el otro un giro. El signo depende de los sentidos positivos elegidos para los marcos.
+
+La transformación de DH clásica se compone en este orden:
 
 $$
-{}^0T_E(q) = {}^0T_1(q_1)\,{}^1T_2(q_2)\cdots{}^{n-1}T_E(q_n).
+{}^{i-1}T_i = R_z(\theta_i)\,T_z(d_i)\,T_x(a_i)\,R_x(\alpha_i).
 $$
 
-La matriz contiene una rotación $R\in SO(3)$ y una traslación $p\in\mathbb{R}^3$:
+Para un joint revoluto, $\theta_i$ contiene la variable articular y $d_i$ es constante. Para uno prismático, la variable aparece en $d_i$ y $\theta_i$ es constante.
+
+#### DH2: convención modificada
+
+La convención modificada asociada a Craig coloca $z_i$ sobre el eje del joint $i$ y mide la geometría entre los marcos con otra indexación. Una escritura habitual de sus parámetros es $(a_{i-1},\alpha_{i-1},d_i,\theta_i)$:
+
+![Diagrama de parámetros DH modificados: aᵢ₋₁ y αᵢ₋₁ se miden respecto de xᵢ₋₁; dᵢ y θᵢ describen desplazamiento y giro alrededor de zᵢ.](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/parametros_dh2.png)
+
+| Parámetro | Significado en DH modificada |
+|---|---|
+| $\theta_i$ | Giro del joint $i$ alrededor de $z_i$. |
+| $d_i$ | Desplazamiento del joint $i$ a lo largo de $z_i$. |
+| $a_{i-1}$ | Distancia entre $z_{i-1}$ y $z_i$ medida sobre $x_{i-1}$. |
+| $\alpha_{i-1}$ | Giro entre los ejes $z_{i-1}$ y $z_i$ alrededor de $x_{i-1}$. |
+
+Figura: [“DHParameter.png”](https://commons.wikimedia.org/wiki/File:DHParameter.png), de Ollydbg, bajo licencia [GNU FDL 1.2 o posterior](https://www.gnu.org/licenses/old-licenses/fdl-1.2.html). Se muestra sin modificaciones.
+
+En la figura modificada, $a_{i-1}$ es la distancia entre los ejes articulares medida sobre $x_{i-1}$, y $\alpha_{i-1}$ es el giro que alinea esos ejes alrededor de $x_{i-1}$. Los otros dos parámetros describen el movimiento del joint $i$: $d_i$ desplaza a lo largo de $z_i$ y $\theta_i$ gira alrededor de ese eje. Para un joint prismático la variable articular pasa a ser $d_i$.
+
+Con esta notación, la transformación habitual es
 
 $$
-T = \begin{bmatrix}R & p\\0 & 1\end{bmatrix}.
+{}^{i-1}T_i = R_x(\alpha_{i-1})\,T_x(a_{i-1})\,R_z(\theta_i)\,T_z(d_i).
 $$
 
-La multiplicación matricial no conmuta en general: cambiar el orden cambia el resultado. La teoría general de composición, inversión y cambio de marcos corresponde a [Métodos Matemáticos](https://github.com/IvanCS-Chenfu/M-todos-Matem-ticos/wiki).
+En ambos métodos, una articulación revoluta hace variable el ángulo y una prismática hace variable el desplazamiento. Lo que cambia es dónde se asignan los marcos, qué índices reciben los parámetros geométricos y el orden de composición.
 
-#### Movimiento de una articulación
-
-Para calcular el movimiento, cada articulación se describe mediante su tipo, eje y posición relativa respecto a los enlaces vecinos. Una articulación revoluta introduce una rotación alrededor de su eje; una prismática, una traslación a lo largo de este. El sistema de referencia de cada joint permite visualizar cómo se orienta ese eje dentro de la cadena.
-
-El MCD recorre la cadena desde la base hasta el efector, aplica las transformaciones fijas y los movimientos articulares en el orden correcto, e incorpora los enlaces fijos de la herramienta. La misma formulación se puede aplicar a brazos con distinta geometría si se conocen sus parámetros y convenciones.
-
-#### Ejemplo plano de dos articulaciones
-
-Para dos articulaciones revolutas coplanares con longitudes $l_1,l_2$ y ángulos $q_1,q_2$, la posición del extremo es
+Una vez definida cada transformación local $A_i(q_i)$, el MCD de una cadena serial se obtiene componiéndolas desde la base hasta la herramienta:
 
 $$
-x = l_1\cos q_1 + l_2\cos(q_1+q_2),\qquad
-y = l_1\sin q_1 + l_2\sin(q_1+q_2).
+{}^0T_E(q) = A_1(q_1)A_2(q_2)\cdots A_n(q_n)\,{}^nT_E.
 $$
 
-El ángulo del segundo enlace respecto a la base es $q_1+q_2$. El ejemplo muestra por qué el ángulo de la segunda articulación no describe por sí solo la orientación absoluta del efector.
+La transformación fija ${}^nT_E$ recoge cualquier separación entre el último marco DH y la herramienta. La matriz resultante permite leer la posición y orientación del efector respecto a la base. La teoría general de composición y cambios de marco se amplía en [Métodos Matemáticos](https://github.com/IvanCS-Chenfu/M-todos-Matem-ticos/wiki).
 
-#### Marcos y resultado
+#### Comparación de marcos en los tres brazos
 
-Una salida de MCD carece de significado completo si no indica los marcos de referencia, las unidades y qué punto del robot representa. La pose del flange puede diferir de la pose de una pinza o punta de herramienta si existe un desplazamiento fijo entre ambos.
+El código Python de [`repo/Ejercicios/Python`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/Python) genera los marcos tridimensionales para cada robot y convención. Las figuras de DH1 y DH2 parten de los mismos ejes articulares nominales en $q=0$; solo cambia la asignación de marcos.
 
-> [!IMPORTANT]
-> No se desarrolla aquí Denavit–Hartenberg como método universal. Es una parametrización útil para ciertas cadenas; el cálculo debe respetar los marcos, los ejes y la geometría del brazo analizado. Cualquier ecuación o figura del material heredado se revisará antes de reutilizarla.
+| Robot | DH1 · clásica | DH2 · modificada |
+|---|---|---|
+| SCARA RRP | ![Marcos DH1 del SCARA RRP](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_dh1_marcos.png) | ![Marcos DH2 del SCARA RRP](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_dh2_marcos.png) |
+| UR5e | ![Marcos DH1 del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_dh1_marcos.png) | ![Marcos DH2 del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_dh2_marcos.png) |
+| Kinova Gen3 | ![Marcos DH1 del Kinova Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_dh1_marcos.png) | ![Marcos DH2 del Kinova Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_dh2_marcos.png) |
+
+Una tabla DH solo tiene sentido junto con la convención, la numeración de joints y los marcos de base y herramienta usados. No se deben mezclar filas DH1 y DH2 ni cambiar la convención de una tabla sin reasignar los marcos y recalcular sus parámetros. Distintas asignaciones válidas pueden dar tablas diferentes para el mismo brazo.
+
+DH es una forma compacta de parametrizar cadenas articuladas, no la única forma de calcular el MCD. También se puede componer directamente una transformación por joint o describir la cadena mediante el producto de exponenciales (*Product of Exponentials*, PoE). Aquí nos centraremos en las dos variantes DH acordadas; los otros enfoques quedan nombrados para reconocerlos.
+
+> [!NOTE]
+> Los valores de fabricante son nominales. Un brazo físico calibrado puede diferir ligeramente de la tabla nominal. Estas figuras explican la asignación de marcos y no validan la calibración de una unidad concreta.
+
+#### Ejemplo integrado
+
+Al ejecutar el programa con `--robot ur5e --metodo dh1` se genera el diagrama de los marcos de la convención clásica; con `--robot gen3 --metodo dh2` se genera el de la convención modificada. El comando predeterminado crea los seis diagramas DH en PNG, listos para integrarse en la wiki. Las cotas y los cilindros de geometría/joints se muestran en croquis SVG separados; el programa no lee URDF.
+
+#### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo reconocerlo o corregirlo |
+|---|---|
+| Tratar DH clásica y DH modificada como una misma tabla | Comprueba la convención, el orden de transformación y los subíndices antes de calcular. |
+| Confundir la longitud física de una carcasa con $a_i$ | $a_i$ mide entre ejes articulares sobre la normal común; no tiene por qué coincidir con la longitud exterior visible. |
+| Omitir el signo de un eje o el cero articular | Declara sentido positivo, offset y configuración de referencia; en el SCARA, el recorrido prismático positivo baja y se representa con $q_3=-\text{recorrido}$. |
+| Pensar que la tabla DH es única para cada robot | Indica la asignación de marcos y la transformación fija de base y herramienta; varias asignaciones pueden ser válidas. |
+| Suponer que parámetros nominales garantizan la pose exacta de cualquier unidad | Distingue valores de catálogo de los parámetros calibrados del robot físico. |
+
+#### 💡 Resumen
+
+El MCD compone transformaciones desde la base hasta la herramienta. DH clásica (DH1) y DH modificada (DH2) describen esa cadena mediante cuatro parámetros por articulación, pero asignan los marcos y ordenan las transformaciones de forma diferente. El tipo de joint determina si la variable aparece como giro o desplazamiento.
+
+#### 🔗 Contenido relacionado
+
+| Contenido | Relación con este subapartado |
+|---|---|
+| [Transformadas en Métodos Matemáticos](https://github.com/IvanCS-Chenfu/M-todos-Matem-ticos/wiki) | Explica la composición de transformaciones homogéneas y los cambios de marco usados en ambos métodos. |
+| [MCI](Cinematica-y-restricciones#a3) | Usa el MCD para evaluar configuraciones candidatas a una pose objetivo. |
+| [Jacobianos](Cinematica-y-restricciones#a4) | Relaciona cambios articulares locales con la velocidad del efector. |
+
+#### 📚 Bibliografía del subapartado
+
+| Fuente utilizada | Afirmación o concepto respaldado |
+|---|---|
+| [Robotics Toolbox for Python: modelos DH](https://petercorke.github.io/robotics-toolbox-python/arm_dh.html) | Orden de las transformaciones clásica y modificada; el tipo de joint determina si la variable es $\theta$ o $d$. |
+| [UPC, Robot modelling](https://sir.upc.edu/projects/kinematics_dynamics_control_theory/foundations/robotmodelling/robotmodelling.html) | Eje $z_i$ en DH modificada y matriz homogénea asociada a sus parámetros. |
+| [Universal Robots, parámetros DH](https://www.universal-robots.com/articles/ur/application-installation/dh-parameters-for-calculations-of-kinematics-and-dynamics/) | Parámetros cinemáticos nominales usados para el croquis del UR5e. |
+| [Kinova Gen3 User Guide, tabla 94 y figuras 84/88](https://www.kinovarobotics.com/uploads/User-Guide-Gen3-R07.pdf) | Tabla clásica nominal, marcos y dimensiones del modelo Gen3 de siete grados de libertad. |
+| [Modern Robotics, caps. 3–4](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Pose rígida, transformaciones homogéneas y cálculo de cinemática directa. |
+
+#### 🔧 Recurso audiovisual pendiente
+
+- **TODO — Vídeo:** grabar una comparación de un mismo brazo y postura con DH1 y DH2, señalando qué marcos cambian y cómo ambas asignaciones representan la misma cadena física.
 
 #### ⚠️ Errores frecuentes
 
