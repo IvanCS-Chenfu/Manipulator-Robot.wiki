@@ -79,7 +79,7 @@ Si $|c_2|\leq 1$, las dos ramas geométricas se obtienen con
 
 $$
 q_2 = \pm\arccos(c_2),\qquad
-q_1 = \operatorname{atan2}(y,x) - \operatorname{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
+q_1 = \mathrm{atan2}(y,x) - \mathrm{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
 $$
 
 El signo corresponde a las dos posturas del codo. En los bordes del espacio alcanzable las ramas coinciden o se degeneran; los casos singulares requieren analizarse aparte. Por ejemplo, si $l_1=l_2$ y el objetivo es el origen, la posición por sí sola no determina $q_1$. Los límites también pueden descartar una rama aunque la geometría permita las dos. Este ejemplo enseña el procedimiento; sus ecuaciones no se extrapolan directamente a un brazo espacial.
@@ -234,16 +234,17 @@ Si la tarea solo especifica posición, $J$ puede tener tres filas. Para pose com
 
 #### Columnas para articulaciones comunes
 
-Expresando ejes y puntos en un mismo marco, para la articulación $i$:
+Expresando ejes y puntos en un mismo marco, la columna de una articulación revoluta con eje unitario $z_i$ que pasa por $o_i$ es
 
-- Revoluta de eje unitario $z_i$ que pasa por $o_i$:
-  $$
-  J_i = \begin{bmatrix}z_i\times(p_E-o_i)\\z_i\end{bmatrix}.
-  $$
-- Prismática con eje unitario $z_i$:
-  $$
-  J_i = \begin{bmatrix}z_i\\0\end{bmatrix}.
-  $$
+$$
+J_i = \begin{bmatrix}z_i\times(p_E-o_i)\\z_i\end{bmatrix}.
+$$
+
+Para una articulación prismática con eje unitario $z_i$, la columna es
+
+$$
+J_i = \begin{bmatrix}z_i\\0\end{bmatrix}.
+$$
 
 Aquí $p_E$ es la posición del efector y el bloque inferior angular usa la velocidad angular $\omega$. Para una articulación fija no existe una columna móvil. Otras articulaciones multieje requieren definir cómo se parametriza su velocidad.
 
