@@ -47,41 +47,60 @@ flowchart LR
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 6: Inverse Kinematics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Soluciones analíticas y numéricas del MCI para cadenas abiertas |
-| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Relación de velocidades mediante Jacobianos y singularidades |
+| [Modern Robotics, cap. 6: Inverse Kinematics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | Formulación del MCI, soluciones analíticas, ramas del brazo plano 2R y métodos numéricos iterativos |
+| [ETH Zürich, Decoupled Wrist Kinematics](https://ethz.ch/content/dam/ethz/special-interest/mavt/robotics-n-intelligent-systems/multiscaleroboticlab-dam/documents/trm/HS2019/TRM19.pdf) | Condición de muñeca esférica y separación entre posición del centro de muñeca y orientación |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Relación de velocidades mediante Jacobianos y singularidades; se retomará al desarrollar 3.2 |
 
 ### <a id="s3-1"></a>3.1. Alcanzabilidad y soluciones
 
-El MCI invierte la pregunta del MCD. El MCD recibe una configuración y calcula una pose; el MCI recibe una pose objetivo y busca configuraciones cuyo MCD coincida con ella dentro de una tolerancia.
+El MCI invierte la pregunta del MCD. Dada una configuración articular, el MCD calcula la pose del efector; dado un objetivo, el MCI busca una configuración cuyo MCD reproduzca esa pose. Antes de resolverlo hay que fijar qué se exige: solo la posición del punto de interés o la pose completa —posición y orientación—, y respecto a qué marco se expresa el objetivo. Pedir una orientación que la tarea no necesita puede descartar configuraciones válidas.
 
 #### Alcanzabilidad no significa existencia de solución única
 
-Una pose puede estar fuera del espacio alcanzable y no tener solución. Si está dentro, puede haber varias configuraciones con la misma pose: por ejemplo, distintas posturas de codo o de muñeca. Un robot redundante puede tener una familia continua de configuraciones que realizan la misma tarea.
+Una pose puede estar fuera del espacio alcanzable y no tener solución. Si está dentro, puede corresponder a varias configuraciones articulares. En un brazo plano de dos articulaciones, un punto interior suele tener dos ramas: codo arriba y codo abajo. En ciertos brazos de seis ejes también se describen ramas de hombro o muñeca, con nombres como hombro izquierdo/derecho y muñeca volteada/no volteada. Estas etiquetas dependen de la geometría y la convención del robot; no son opciones que aparezcan en todos los manipuladores. Un robot redundante puede tener, además, una familia continua de configuraciones que realiza la misma tarea si esta impone menos restricciones que grados de libertad disponibles.
 
-La solución útil no se elige solo por error cartesiano. También se consideran límites, proximidad a singularidades, continuidad con la postura anterior, colisiones y objetivos secundarios. Si la tarea pide una pose completa, posición y orientación deben incluirse; si solo importa la posición, imponer una orientación innecesaria puede hacer que el problema parezca imposible.
+Alcanzabilidad geométrica no garantiza que una solución sea admisible para el robot o la tarea. Los límites articulares pueden descartar una rama; una colisión puede impedir usarla en el entorno. Entre las candidatas válidas se puede preferir la más continua respecto a la postura actual o una que deje margen frente a límites y singularidades. La selección y comprobación son pasos explícitos, no una consecuencia automática de haber encontrado una raíz de las ecuaciones.
 
-#### Ejemplo analítico: brazo plano de dos revolutas
+#### Métodos analíticos: álgebra y geometría
 
-Para longitudes $l_1,l_2$ y objetivo $(x,y)$, el coseno del segundo ángulo se obtiene de
+Los métodos algebraicos parten de la ecuación del MCD. Se iguala la transformación calculada por la cadena con la pose objetivo, por ejemplo, ${}^{0}T_E(q)={}^{0}T_E^*$, y se separan sus componentes en ecuaciones escalares. Después se despejan las variables articulares, teniendo en cuenta que las ecuaciones trigonométricas pueden producir varias ramas y que hay que tratar aparte los casos singulares. La solución depende de la estructura del manipulador: no existe una secuencia universal de despejes para cualquier cadena.
+
+Los métodos geométricos usan dibujos de la cadena en una o varias vistas para convertir parte del problema en triángulos, distancias y ángulos. El teorema del coseno y `atan2` ayudan a obtener longitudes y ángulos sin expandir toda la matriz de transformación. El dibujo debe conservar el marco de referencia, los sentidos de giro y las cotas relevantes; luego se comprueban las ramas con el MCD. En la práctica, el razonamiento geométrico suele guiar qué ecuaciones conviene resolver algebraicamente, así que ambos enfoques pueden complementarse.
+
+#### Ejemplo geométrico: brazo plano de dos revolutas
+
+Para longitudes $l_1,l_2$ y un objetivo $(x,y)$, el teorema del coseno da
 
 $$
 c_2 = \frac{x^2+y^2-l_1^2-l_2^2}{2l_1l_2}.
 $$
 
-Hay solución geométrica si $|c_2|\le 1$. En el caso general con dos ramas,
+Si $|c_2|\leq 1$, las dos ramas geométricas se obtienen con
 
 $$
 q_2 = \pm\arccos(c_2),\qquad
 q_1 = \operatorname{atan2}(y,x) - \operatorname{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
 $$
 
-Los límites pueden eliminar una rama aunque ambas satisfagan la geometría. Esta fórmula ilustra el problema, pero no se extrapola directamente a un brazo arbitrario.
+El signo corresponde a las dos posturas del codo. En los bordes del espacio alcanzable las ramas coinciden o se degeneran; los casos singulares requieren analizarse aparte. Por ejemplo, si $l_1=l_2$ y el objetivo es el origen, la posición por sí sola no determina $q_1$. Los límites también pueden descartar una rama aunque la geometría permita las dos. Este ejemplo enseña el procedimiento; sus ecuaciones no se extrapolan directamente a un brazo espacial.
+
+#### Desacoplamiento con muñeca esférica
+
+En algunas cadenas de seis grados de libertad, los ejes de las tres articulaciones revolutas de muñeca se cortan en un mismo punto. Ese punto común se llama centro de muñeca. Si ${}^{E}\mathbf r_{WE}$ es el vector fijo desde ese centro hasta el origen del marco de herramienta, expresado en el marco de herramienta, su posición objetivo es
+
+$$
+{}^{0}\mathbf p_W = {}^{0}\mathbf p_E^* - {}^{0}\mathbf R_E^*\,{}^{E}\mathbf r_{WE}.
+$$
+
+Se resuelve primero la posición del centro con las articulaciones del brazo. Con esas articulaciones se calcula la orientación parcial del brazo y se compara con la orientación objetivo para obtener la rotación que debe aportar la muñeca. Así se separa la resolución de posición de la resolución de orientación.
+
+La separación reduce un problema de pose a dos problemas más sencillos —posición y orientación—, pero requiere esa geometría y una definición coherente de los marcos y del offset de herramienta. Si los ejes no concurren, no se puede aplicar este desacoplamiento tal cual. Tampoco elimina las ramas: tanto el brazo como la muñeca pueden tener varias soluciones, y las combinaciones deben filtrarse por límites y validarse con el MCD.
 
 #### Métodos analíticos y numéricos
 
-Los métodos analíticos pueden producir las ramas de solución en forma cerrada para estructuras con geometría favorable. Son rápidos y permiten estudiar explícitamente las ramas, pero dependen de la estructura del robot y pueden ser laboriosos de derivar.
+Los métodos analíticos pueden producir ramas de solución en forma cerrada para estructuras con geometría favorable. Son útiles para enumerar soluciones, pero dependen de la estructura y pueden ser laboriosos de derivar. Los métodos geométricos ofrecen una manera visual de construir esas relaciones; tampoco son una receta universal.
 
-Los métodos numéricos iteran usando el error entre pose deseada y actual. Son reutilizables en familias de modelos, aunque dependen de una semilla, criterios de parada y tratamiento de singularidades. El Trabajo Final priorizará una MCI numérica general y podrá mantener un caso analítico sencillo como contraste pedagógico.
+Los métodos numéricos parten de una configuración semilla y la corrigen iterativamente para reducir el error entre la pose actual y la deseada. Para elegir el cambio articular necesitan la relación local entre movimiento articular y movimiento del efector, que se expresará mediante el Jacobiano en el apartado 4.1. En esta primera explicación se deja planteado ese vínculo, sin desarrollar todavía un ejemplo de iteración con Jacobiano. Después de completar el apartado 4, se volverá aquí para resolver y analizar un caso. Una semilla distinta puede conducir a otra rama o a otro resultado; por eso se informan la tolerancia, el estado de convergencia y el motivo de fallo.
 
 #### ⚠️ Errores frecuentes
 
@@ -91,11 +110,14 @@ Los métodos numéricos iteran usando el error entre pose deseada y actual. Son 
 | Devolver una solución sin indicar error final | Informa error de posición y orientación y el criterio de aceptación. |
 | Confundir varias soluciones con error del algoritmo | Evalúa el MCD de cada rama; soluciones distintas pueden producir la misma pose. |
 | Forzar una fórmula analítica de un brazo a otro | Deriva la solución para la geometría concreta o usa un método numérico general. |
-| Elegir la rama más cercana en ángulos sin atender a continuidad | Trata articulaciones continuas y la trayectoria desde el estado actual de forma explícita. |
+| Tratar «codo arriba» o «muñeca volteada» como opciones universales | Usa esas etiquetas solo cuando correspondan a la geometría y documenta la convención. |
+| Confundir alcanzabilidad geométrica con una solución admisible | Comprueba límites, colisiones y requisitos de la tarea después de resolver la geometría. |
+| Aplicar desacoplamiento de muñeca a cualquier robot | Verifica que los ejes de muñeca concurren y calcula el centro y offset con los marcos correctos. |
+| Elegir la rama más cercana solo comparando números de ángulo | Considera periodicidad articular, continuidad desde la postura actual y límites. |
 
 #### 💡 Resumen
 
-El MCI busca la preimagen de una pose bajo el MCD. La respuesta puede ser vacía, discreta o continua; la geometría, los límites y los criterios de selección determinan qué solución es válida para la tarea.
+El MCI busca configuraciones que reproduzcan una posición o pose objetivo. Puede no haber solución, haber ramas distintas o existir una familia de soluciones. Los métodos algebraicos y geométricos aprovechan la estructura del brazo; la muñeca esférica permite separar posición y orientación solo bajo una condición geométrica concreta. Las soluciones se seleccionan y verifican según la tarea, los límites y el MCD.
 
 #### 🔗 Contenido relacionado
 
@@ -105,19 +127,22 @@ El MCI busca la preimagen de una pose bajo el MCD. La respuesta puede ser vacía
 | [Solución numérica](#s3-2) | Aproxima una solución en modelos donde no se usa una fórmula cerrada. |
 | [Límites articulares](#s5-4) | Filtra soluciones geométricas que el robot no puede adoptar. |
 | [Singularidades](#s5-2) | Afectan a la existencia, unicidad y condicionamiento de soluciones locales. |
+| [Colisiones](#s5-5) | Permiten descartar soluciones geométricas que no son utilizables en el entorno. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 6](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | MCI de cadenas abiertas, soluciones y formulación numérica. |
+| [Modern Robotics, cap. 6](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | MCI de cadenas abiertas, ramas de solución, ejemplo geométrico 2R y método numérico iterativo. |
+| [ETH Zürich, Decoupled Wrist Kinematics](https://ethz.ch/content/dam/ethz/special-interest/mavt/robotics-n-intelligent-systems/multiscaleroboticlab-dam/documents/trm/HS2019/TRM19.pdf) | Condición de ejes concurrentes de una muñeca esférica y separación de posición y orientación. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código, paquete MCI:** probar objetivos alcanzables y no alcanzables para las tres estructuras y mostrar ramas, límites y error final.
-- **TODO — Gráfica:** representar las soluciones de un brazo plano de dos articulaciones para ilustrar las dos ramas geométricas.
-- **TODO — Diagrama de la MCI:** mostrar la pose objetivo y los marcos de cada joint de los tres brazos de referencia; señalar cómo los DoF disponibles definen las configuraciones que pueden resolverla.
-- **TODO — Vídeo:** fijar un objetivo en Gazebo/RViz2, cambiar la semilla del solver y observar cuándo converge a otra postura o informa que no encuentra solución.
+- **TODO — Código, paquete MCI:** resolver varios objetivos con un método algebraico para el caso geométrico acordado y un método numérico general cuando corresponda; mostrar ramas candidatas, límites, errores de pose y diagnósticos de objetivos no alcanzables.
+- **TODO — Gráfica:** representar las dos ramas del brazo plano 2R a lo largo de objetivos alcanzables y mostrar cómo se unen en el borde del espacio de trabajo.
+- **TODO — Diagramas geométricos:** dibujar el brazo desde las vistas necesarias para identificar triángulos, cotas y ramas; mostrar además el centro de muñeca y la separación posición/orientación en una cadena que cumpla la condición esférica.
+- **TODO — Diagramas de configuración:** señalar las ramas aplicables a SCARA RRP, UR5e y Kinova Gen3 sin asignarles etiquetas que no correspondan a su geometría.
+- **TODO — Vídeo:** fijar un objetivo en Gazebo/RViz2, cambiar la semilla del solver y observar una solución alternativa o un diagnóstico de fallo; se preparará después de implementar y validar el solver.
 
 ### <a id="s3-2"></a>3.2. Solución numérica genérica
 
@@ -131,14 +156,9 @@ $$
 e(q+\Delta q) \approx e(q)-J(q)\Delta q.
 $$
 
-Una actualización de mínimos cuadrados amortiguados puede escribirse como
+Una vez definido el Jacobiano en el apartado 4, una actualización de mínimos cuadrados amortiguados puede expresarse con él. Aquí solo se deja identificada la dependencia matemática; la fórmula operativa y el ejemplo se incorporarán al volver a este subapartado tras completar el Jacobiano.
 
-$$
-\Delta q = J^T(JJ^T+\lambda^2I)^{-1}e,
-\qquad q_{k+1}=q_k+\alpha\Delta q,
-$$
-
-donde λ atenúa los pasos cerca de configuraciones mal condicionadas y α limita el tamaño del paso. Esta expresión es una forma posible del solver; el error de orientación, la convención del twist, las unidades y las restricciones necesitan definirse coherentemente en una implementación.
+El amortiguamiento limita la respuesta cerca de configuraciones mal condicionadas y el tamaño del paso evita correcciones excesivas. El error de orientación, el marco, el orden del twist, las unidades y las restricciones deben definirse de forma compatible con el Jacobiano y el modelo.
 
 #### Criterios de parada y fallos
 
@@ -158,7 +178,7 @@ La semilla inicial importa: puede dirigir la iteración a una rama distinta, ace
 
 #### 💡 Resumen
 
-La MCI numérica combina error de pose, MCD y Jacobiano. Semilla, amortiguamiento, límites y diagnósticos deciden si la iteración resulta estable y útil.
+La MCI numérica combina error de pose, MCD y una relación local entre cambios articulares y movimiento del efector, que se formalizará con el Jacobiano en el apartado 4. Semilla, amortiguamiento, límites y diagnósticos determinan si la iteración resulta útil. El ejemplo queda pendiente hasta desarrollar ese Jacobiano.
 
 #### 🔗 Contenido relacionado
 
@@ -172,14 +192,15 @@ La MCI numérica combina error de pose, MCD y Jacobiano. Semilla, amortiguamient
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 6.2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Iteración numérica del MCI mediante velocidades articulares. |
-| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos, rango y singularidades. |
+| [Modern Robotics, cap. 6.2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | Método numérico iterativo de MCI, su semilla y su relación con el Jacobiano. |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos, rango y singularidades; el cálculo detallado se desarrolla en el apartado 4. |
 
 #### 🔧 Recursos prácticos pendientes
 
+- **TODO — Retomar tras el apartado 4:** completar aquí la actualización iterativa con el Jacobiano desarrollado y resolver un ejemplo paso a paso, mostrando error de posición y orientación, semilla, amortiguamiento, límites y criterio de parada.
 - **TODO — Código:** implementar un solver iterativo con semillas, amortiguamiento, límites, máximo de iteraciones y estado explícito de éxito/fallo.
-- **TODO — Gráfica:** visualizar error de posición y orientación por iteración, con ejemplos de convergencia y fallo.
-- **TODO — Vídeo:** comparar una pose resuelta desde dos semillas y demostrar un caso de objetivo inalcanzable.
+- **TODO — Gráfica:** visualizar el error de posición y orientación por iteración para casos de convergencia y fallo.
+- **TODO — Vídeo:** comparar una pose resuelta desde dos semillas y mostrar un caso en que el solver no converge o el objetivo está fuera del espacio alcanzable.
 
 ## <a id="a4"></a>4. Jacobianos
 
