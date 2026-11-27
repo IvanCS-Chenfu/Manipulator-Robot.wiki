@@ -152,7 +152,6 @@ flowchart LR
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, cap. 2: Configuration Space](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Grados de libertad, configuración, restricciones y espacios de tarea/alcance |
-| [urdfdom: URDF parser](https://github.com/ros/urdfdom) | Tipos de articulación y estructura general que puede contener una descripción URDF |
 
 ### <a id="s1-1"></a>1.1. Enlaces, articulaciones y grados de libertad
 
@@ -166,7 +165,7 @@ Las articulaciones más comunes en brazos seriales son:
 - **Prismática:** permite traslación a lo largo de un eje. Su variable suele expresarse en metros.
 - **Fija:** conecta dos partes sin movimiento relativo y no añade un grado de libertad.
 
-URDF puede describir también articulaciones continuas, planas y flotantes. Un algoritmo puede aceptar solo un subconjunto; el lector del Trabajo Final deberá declarar ese contrato y avisar cuando encuentre un tipo no implementado. [La lista de tipos admitidos por `urdfdom`](https://github.com/ros/urdfdom) describe la representación, no garantiza que todos los algoritmos de esta wiki deban admitirlos.
+Además de las articulaciones revolutas y prismáticas, algunos mecanismos usan articulaciones continuas o movimientos acoplados. Para contar grados de libertad, identifica cuántas variables independientes determinan realmente la configuración; una articulación fija o una variable dependiente no añade un grado de libertad independiente.
 
 #### Grados de libertad y configuración
 
@@ -182,7 +181,7 @@ El **efector final** es la herramienta o punto de referencia que realiza la tare
 
 #### Tres estructuras de referencia
 
-El SCARA RRP combina dos articulaciones rotacionales y una prismática; el UR5e tiene seis articulaciones rotacionales; y el Kinova Gen3 tiene siete. Se usarán para comprobar que los conceptos generales no dependen de una única geometría. En cada ejercicio deberán indicarse los ejes y marcos del modelo concreto.
+Los tres brazos de referencia permiten comparar estructuras distintas: el SCARA RRP tiene 3 DoF (dos articulaciones rotacionales y una prismática), el UR5e tiene 6 DoF y el Kinova Gen3 tiene 7 DoF. Las capturas de Gazebo de esta sección los mostrarán en posturas reconocibles. Los diagramas con los sistemas de referencia de cada joint se desarrollarán en [MCD](#s2-1) y [MCI](Cinematica-y-restricciones#s3-1), donde se verá cómo participa cada grado de libertad en los cálculos.
 
 > [!NOTE]
 > El modelo de enlace rígido es una idealización. No representa automáticamente holgura, elasticidad, flexión, backlash ni dinámica de motores.
@@ -194,7 +193,7 @@ El SCARA RRP combina dos articulaciones rotacionales y una prismática; el UR5e 
 | Contar enlaces como grados de libertad | Cuenta variables independientes de articulaciones móviles; los enlaces fijos no añaden movimiento. |
 | Suponer que seis articulaciones garantizan cualquier pose | Comprueba geometría, límites y rango del Jacobiano en la configuración. |
 | Llamar efector final a una articulación | El efector es el marco de la herramienta; puede estar unido después de la última articulación mediante un enlace fijo. |
-| Dar por hecho que todo URDF contiene inercias válidas | La descripción puede carecer de datos dinámicos o contener valores estimados; verifica cada campo según el cálculo que se vaya a hacer. |
+| Contar cada unión visible como una variable independiente | Identifica qué movimientos son libres y cuáles están fijos o acoplados en el mecanismo. |
 
 #### 💡 Resumen
 
@@ -204,22 +203,19 @@ Un manipulador se modela como enlaces unidos por articulaciones. La configuraci�
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [MCI y soluciones](Cinematica-y-restricciones#s3-1) | Relaciona una pose del efector con configuraciones articulares posibles. |
+| [Diagrama del MCD](#s2-1) | Etiqueta los marcos de cada joint y muestra la cadena que se transforma. |
+| [Diagrama de la MCI](Cinematica-y-restricciones#s3-1) | Muestra las articulaciones que configuran una solución para la pose objetivo. |
 | [Espacio de trabajo](Cinematica-y-restricciones#s5-1) | Determina qué regiones puede alcanzar la estructura del brazo. |
-| [URDF en ROS 2](https://github.com/IvanCS-Chenfu/ROS2/wiki) | La representación práctica del robot y sus archivos se explicará en la wiki ROS 2. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, cap. 2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Configuración, grados de libertad, tarea y espacio de trabajo. |
-| [`urdfdom`](https://github.com/ros/urdfdom) | Tipos de articulación representables en URDF. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código, paquete de fundamentos:** leer un modelo y enumerar enlaces, articulaciones, tipo, eje y grados de libertad; debe evidenciar qué cambia al escoger SCARA, UR5e o Gen3.
-- **TODO — Diagrama:** ilustrar la cadena base–enlaces–articulaciones–efector y distinguir joints móviles de enlaces fijos.
-- **TODO — Vídeo:** mostrar los tres brazos en una postura de referencia e identificar visualmente sus articulaciones y herramientas.
+- **TODO — Tres figuras capturadas en Gazebo:** mostrar por separado, desde un encuadre comparable y sobre el mundo `empty` con la mesa, el SCARA RRP (3 DoF), el UR5e (6 DoF) y el Kinova Gen3 (7 DoF). Cada pie identificará el robot, su número de DoF y el tipo de articulaciones; los sistemas de referencia se reservarán para las figuras de MCD y MCI.
 
 ### <a id="s1-2"></a>1.2. Configuración, estado y límites
 
@@ -229,7 +225,7 @@ La **configuración** $q$ describe la postura. Para hablar del movimiento tambi�
 
 Para una articulación revoluta, posición, velocidad y aceleración se expresan habitualmente en rad, rad/s y rad/s². Para una prismática, se usan m, m/s y m/s². Un controlador o algoritmo que combine articulaciones debe respetar sus unidades y tipos.
 
-Las articulaciones pueden tener límites de posición, velocidad, aceleración o esfuerzo. Algunos límites pueden estar ausentes del archivo o definidos en otras configuraciones. Una ausencia no significa que el límite físico sea infinito; significa que el algoritmo no dispone de ese dato y debe decidir si puede continuar o informar que la tarea requiere información adicional.
+Las articulaciones pueden tener límites de posición, velocidad, aceleración o esfuerzo. Algunos límites pueden no estar especificados para el modelo de referencia. Una ausencia no significa que el límite físico sea infinito; significa que el cálculo no dispone de ese dato y debe declarar la hipótesis adoptada o indicar que necesita información adicional.
 
 #### Configuración admisible
 
@@ -267,11 +263,10 @@ La postura, velocidad, aceleración y esfuerzo son datos distintos. Los límites
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, caps. 2 y 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Configuraciones, restricciones y variables de control. |
-| [`urdfdom`](https://github.com/ros/urdfdom) | Representación de joints y límites en versiones compatibles de URDF. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código:** leer límites articulares disponibles y validar configuraciones, con error legible cuando un dato requerido no exista.
+- **TODO — Código:** usar los límites de posición definidos para el modelo de referencia y validar configuraciones, indicando qué joint incumple cada restricción.
 - **TODO — Imagen:** comparar una configuración admisible con otra que excede un límite, marcando la articulación y unidad afectadas.
 - **TODO — Vídeo:** variar una articulación desde su rango permitido y mostrar cómo el diagnóstico identifica un comando rechazado.
 
@@ -317,17 +312,17 @@ La multiplicación matricial no conmuta en general: cambiar el orden cambia el r
 
 #### Movimiento de una articulación
 
-Una descripción URDF da para cada joint un origen relativo, tipo y eje. El origen sitúa el marco de articulación respecto a su padre; el eje se expresa en el marco de la articulación. Conceptualmente, para una revoluta la variable introduce una rotación alrededor del eje, y para una prismática introduce una traslación a lo largo del eje. Los detalles de interpretación deben ser consistentes con el parser y la convención de marcos elegidos.
+Para calcular el movimiento, cada articulación se describe mediante su tipo, eje y posición relativa respecto a los enlaces vecinos. Una articulación revoluta introduce una rotación alrededor de su eje; una prismática, una traslación a lo largo de este. El sistema de referencia de cada joint permite visualizar cómo se orienta ese eje dentro de la cadena.
 
-El MCD debe recorrer el árbol desde la base hasta el efector, aplicar cada pose fija y movimiento articular en el orden correcto, e incorporar los enlaces fijos de la herramienta. Esa estrategia permite usar un mismo algoritmo en brazos con distinta cantidad y tipo de articulaciones, siempre que el lector admita sus características.
+El MCD recorre la cadena desde la base hasta el efector, aplica las transformaciones fijas y los movimientos articulares en el orden correcto, e incorpora los enlaces fijos de la herramienta. La misma formulación se puede aplicar a brazos con distinta geometría si se conocen sus parámetros y convenciones.
 
 #### Ejemplo plano de dos articulaciones
 
 Para dos articulaciones revolutas coplanares con longitudes $l_1,l_2$ y ángulos $q_1,q_2$, la posición del extremo es
 
 $$
-x = l_1\cos q_1 + l_2\cos$q_1+q_2$,\qquad
-y = l_1\sin q_1 + l_2\sin$q_1+q_2$.
+x = l_1\cos q_1 + l_2\cos(q_1+q_2),\qquad
+y = l_1\sin q_1 + l_2\sin(q_1+q_2).
 $$
 
 El ángulo del segundo enlace respecto a la base es $q_1+q_2$. El ejemplo muestra por qué el ángulo de la segunda articulación no describe por sí solo la orientación absoluta del efector.
@@ -337,7 +332,7 @@ El ángulo del segundo enlace respecto a la base es $q_1+q_2$. El ejemplo muestr
 Una salida de MCD carece de significado completo si no indica los marcos de referencia, las unidades y qué punto del robot representa. La pose del flange puede diferir de la pose de una pinza o punta de herramienta si existe un desplazamiento fijo entre ambos.
 
 > [!IMPORTANT]
-> No se desarrolla aquí DH como método universal. Denavit–Hartenberg es una parametrización útil para ciertas cadenas; el cálculo general desde un árbol URDF debe respetar los orígenes y ejes descritos por el modelo. La página heredada `legacy/wiki/Transformaciones.md` y los ejemplos DH del legado se revisarán antes de reutilizar cualquier ecuación o imagen.
+> No se desarrolla aquí Denavit–Hartenberg como método universal. Es una parametrización útil para ciertas cadenas; el cálculo debe respetar los marcos, los ejes y la geometría del brazo analizado. Cualquier ecuación o figura del material heredado se revisará antes de reutilizarla.
 
 #### ⚠️ Errores frecuentes
 
@@ -365,12 +360,11 @@ El MCD recorre la cadena desde la base hasta la herramienta y compone transforma
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, caps. 3–4](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Poses rígidas, transformaciones y cinemática directa de cadenas abiertas. |
-| [ROS-Industrial: URDF introduction](https://ros-industrial.github.io/ros2_i_training/_source/urdf/introduction.html) | Campos de enlaces y articulaciones que intervienen en la descripción del robot. |
 
 #### 🔧 Recursos prácticos pendientes
 
 - **TODO — Código, paquete MCD:** calcular desde el modelo las poses de todos los enlaces y del efector final para una configuración; mostrar matriz, posición, orientación, marco y unidades.
-- **TODO — Diagrama:** visualizar una cadena de marcos de base a herramienta e indicar qué transformación aporta cada articulación.
+- **TODO — Diagrama del MCD:** representar los marcos de base, herramienta y cada joint para SCARA, UR5e y Gen3, e indicar qué movimiento aporta cada uno; permitirá contar visualmente sus 3, 6 y 7 DoF.
 - **TODO — Vídeo:** comparar la pose calculada con la postura visible en Gazebo/RViz2 para el SCARA, UR5e y Gen3.
 
 ### <a id="s2-2"></a>2.2. Comprobación del MCD
@@ -406,7 +400,7 @@ La verificación debe cubrir varias configuraciones y usar una referencia indepe
 |---|---|
 | [Validación del Jacobiano](Cinematica-y-restricciones#s4-2) | Usa cambios del MCD para comprobar derivadas locales. |
 | [Comparación de magnitudes con Pinocchio](Interaccion-y-validacion#s12-1) | Contrasta las mismas transformaciones bajo una convención común. |
-| [Trabajo Final](Interaccion-y-validacion#trabajo-final) | Define pruebas repetibles desde URDF para los tres robots. |
+| [Trabajo Final](Interaccion-y-validacion#trabajo-final) | Define pruebas repetibles con los tres modelos de referencia. |
 
 #### 📚 Bibliografía del subapartado
 

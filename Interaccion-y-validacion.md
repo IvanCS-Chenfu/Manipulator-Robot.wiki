@@ -310,7 +310,7 @@ flowchart LR
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Lectura de URDF, cinemática directa, Jacobianos y algoritmos dinámicos |
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Algoritmos de cinemática directa, Jacobianos y dinámica |
 | [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Cálculo de poses y Jacobianos en marcos especificados |
 
 ### <a id="s12-1"></a>12.1. Comparación de magnitudes cinemáticas y dinámicas
@@ -321,7 +321,7 @@ Pinocchio representa modelos articulados y ofrece algoritmos de cinemática y di
 
 Antes de medir error, ambos lados deben coincidir en:
 
-1. Modelo URDF ya expandido y datos inerciales usados.
+1. Mismo modelo geométrico y los mismos parámetros inerciales.
 2. Lista, orden, tipo y valores de las articulaciones.
 3. Marco de referencia y punto del efector.
 4. Vector de gravedad, wrench externo, unidades y convención de signo.
@@ -334,7 +334,7 @@ Se compararán transformaciones, Jacobianos, matriz de masa y términos dinámic
 
 Para una magnitud matricial (A), pueden registrarse error máximo absoluto y una norma relativa con denominador protegido cuando la referencia sea próxima a cero. Cada fila de resultados debe incluir robot, configuración, magnitud, marco, unidades, tolerancia y estado. Una salida que “se parece” visualmente no sustituye comparación numérica.
 
-La coincidencia no demuestra que los parámetros del URDF representen al robot físico real: demuestra consistencia entre algoritmos bajo los datos que ambos recibieron.
+La coincidencia no demuestra que los parámetros representen al robot físico real: demuestra consistencia entre algoritmos bajo los mismos datos de entrada.
 
 #### ⚠️ Errores frecuentes
 
@@ -344,7 +344,7 @@ La coincidencia no demuestra que los parámetros del URDF representen al robot f
 | Comparar Jacobiano de cuerpo con uno espacial | Convierte marcos o compara el mismo tipo. |
 | Comparar gravedad opuesta | Comprueba vector de gravedad y signo de wrench. |
 | Calcular error relativo dividiendo entre cero | Usa tolerancia de referencia y reporta también error absoluto. |
-| Tomar Pinocchio como verdad física | Es una referencia de software; el URDF y sus parámetros también pueden estar equivocados. |
+| Tomar Pinocchio como verdad física | Es una referencia de software; los parámetros de entrada también pueden estar equivocados. |
 
 #### 💡 Resumen
 
@@ -363,12 +363,12 @@ La comparación necesita entradas, convenciones y versiones controladas. Pinocch
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Capacidades de URDF, cinemática y dinámica usadas como referencia. |
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Capacidades cinemáticas y dinámicas usadas como referencia. |
 | [Modern Robotics, caps. 4–8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Definición matemática de las magnitudes comparadas. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código, paquete de validación:** cargar el mismo URDF y estados en el backend propio y Pinocchio y generar reporte de diferencias por magnitud.
+- **TODO — Código, paquete de validación:** cargar el mismo modelo geométrico, parámetros y estados en el backend propio y Pinocchio, y generar un reporte de diferencias por magnitud.
 - **TODO — Tabla:** registrar tolerancias previas y resultados para SCARA RRP, UR5e y Gen3.
 - **TODO — Imagen:** visualizar una discrepancia de marco deliberada y cómo cambia al corregir la convención.
 

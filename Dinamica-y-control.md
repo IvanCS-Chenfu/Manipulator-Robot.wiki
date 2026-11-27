@@ -41,7 +41,6 @@ flowchart LR
 |---|---|
 | [Modern Robotics, cap. 8: Dynamics of Open Chains](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Formulación de Lagrange, matriz de masa, Newton–Euler y dinámica de cadenas abiertas |
 | [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | RNEA, CRBA, ABA y sus entradas/salidas principales |
-| [ROS-Industrial: URDF introduction](https://ros-industrial.github.io/ros2_i_training/_source/urdf/introduction.html) | Campos inerciales que puede describir un enlace |
 
 ### <a id="s6-1"></a>6.1. Ecuación dinámica y significado de sus términos
 
@@ -65,7 +64,7 @@ La organización exacta de términos no es única: existen distintas matrices $C
 
 #### Qué datos necesita el modelo
 
-La cinemática necesita la estructura y geometría articular. La dinámica requiere además masa, centro de masa y tensor de inercia de los cuerpos, así como el vector de gravedad y las variables de estado pertinentes. URDF puede contener datos inerciales por enlace, pero su presencia no demuestra que sean medidos o físicamente fieles. Una simulación con inercias aproximadas sirve para probar consistencia del algoritmo, no para certificar el comportamiento de un robot real.
+La cinemática necesita la estructura y geometría articular. La dinámica requiere además masa, centro de masa y tensor de inercia de los cuerpos, así como el vector de gravedad y las variables de estado pertinentes. Estos parámetros pueden ser medidos, estimados o simplificados; una simulación con inercias aproximadas sirve para probar consistencia del algoritmo, no para certificar el comportamiento de un robot real.
 
 El paquete de simulación inspeccionado documenta que las inercias del SCARA se aproximaron a partir de geometría simplificada; ese caso deberá etiquetarse como estimación y no usarse como verdad física.
 
@@ -96,7 +95,6 @@ El modelo dinámico relaciona pares, movimiento, gravedad e interacción externa
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, cap. 8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Ecuación dinámica de cadenas abiertas, inercias y términos generalizados. |
-| [URDF introduction](https://ros-industrial.github.io/ros2_i_training/_source/urdf/introduction.html) | Representación de masa, pose inercial y tensor de inercia del enlace. |
 
 #### 🔧 Recursos prácticos pendientes
 
@@ -140,7 +138,7 @@ Lagrange ayuda a interpretar la ecuación; Newton–Euler y algoritmos recursivo
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [URDF y modelo común](Interaccion-y-validacion#trabajo-final) | El lector debe validar datos inerciales antes de construir el modelo dinámico. |
+| [Modelo común del Trabajo Final](Interaccion-y-validacion#trabajo-final) | El proyecto integrador leerá los datos del modelo para construir la dinámica. |
 | [Compensación por gravedad](#s7-1) | Es un caso especial del cálculo de pares requeridos. |
 | [Pinocchio: algoritmos](Interaccion-y-validacion#s12-1) | Define la referencia de comparación para RNEA y CRBA. |
 
@@ -154,7 +152,7 @@ Lagrange ayuda a interpretar la ecuación; Newton–Euler y algoritmos recursivo
 #### 🔧 Recursos prácticos pendientes
 
 - **TODO — Código:** generar $M(q)$ y dinámica inversa con algoritmos propios, añadir pruebas de propiedades numéricas y comparar con Pinocchio.
-- **TODO — Tabla:** enumerar datos requeridos por algoritmo, unidad, fuente URDF y diagnóstico ante ausencia.
+- **TODO — Tabla:** enumerar parámetros requeridos por algoritmo, unidad, significado físico e hipótesis si se usan valores estimados o simplificados.
 - **TODO — Vídeo:** mostrar cómo cambia una matriz o un par con la postura y aislar un error de marco inercial.
 
 ## <a id="a7"></a>7. Compensación por gravedad

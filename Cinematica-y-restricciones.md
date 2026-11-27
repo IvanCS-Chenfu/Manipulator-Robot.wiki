@@ -116,6 +116,7 @@ El MCI busca la preimagen de una pose bajo el MCD. La respuesta puede ser vacía
 
 - **TODO — Código, paquete MCI:** probar objetivos alcanzables y no alcanzables para las tres estructuras y mostrar ramas, límites y error final.
 - **TODO — Gráfica:** representar las soluciones de un brazo plano de dos articulaciones para ilustrar las dos ramas geométricas.
+- **TODO — Diagrama de la MCI:** mostrar la pose objetivo y los marcos de cada joint de los tres brazos de referencia; señalar cómo los DoF disponibles definen las configuraciones que pueden resolverla.
 - **TODO — Vídeo:** fijar un objetivo en Gazebo/RViz2, cambiar la semilla del solver y observar cuándo converge a otra postura o informa que no encuentra solución.
 
 ### <a id="s3-2"></a>3.2. Solución numérica genérica
@@ -518,7 +519,7 @@ Los límites transforman un problema puramente geométrico en uno de movimiento 
 - **Esfuerzo:** limita la orden de par o fuerza permitida en el modelo.
 - **Restricciones cartesianas:** acotan posición u orientación de un punto o enlace.
 
-No todos los URDF ni todas las versiones del parser incluyen los mismos campos. El programa debe distinguir valor presente, ausente e interpretación no soportada. No debe inventar un límite por defecto para poder producir un resultado.
+Los límites disponibles dependen de la especificación del brazo y de la tarea. Si se desconoce un límite que el cálculo necesita, no debe suponerse infinito ni inventarse un valor: hay que declarar la hipótesis o limitar el resultado.
 
 #### Incorporación en los cálculos
 
@@ -543,19 +544,17 @@ Los límites pueden existir en distintos niveles y cambiar soluciones o movimien
 |---|---|
 | [Estado y límites](Robots-manipuladores#s1-2) | Introduce unidades y configuración admisible. |
 | [Seguimiento de trayectorias](Dinamica-y-control#a8) | Debe respetar las restricciones durante toda la referencia. |
-| [URDF](https://github.com/IvanCS-Chenfu/ROS2/wiki) | La explicación del formato y herramientas ROS 2 se enlaza externamente. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [`urdfdom`: versiones y límites de joints](https://github.com/ros/urdfdom) | Campos de límite reconocidos y diferencias de versión de URDF. |
 | [Modern Robotics, caps. 2 y 10](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Restricciones de configuración y su relación con movimiento. |
 
 #### 🔧 Recursos prácticos pendientes
 
 - **TODO — Código:** comparar soluciones MCI con y sin restricciones, informando qué joint o límite causa cada rechazo.
-- **TODO — Tabla:** relacionar cada campo leído del URDF con algoritmos que dependen de él y diagnóstico ante ausencia.
+- **TODO — Tabla:** resumir qué límites articulares y de movimiento exige cada método y cómo se diagnostica un dato desconocido.
 - **TODO — Vídeo:** mostrar una referencia saturada por límite y la diferencia entre movimiento ordenado y realizado.
 
 ### <a id="s5-5"></a>5.5. Colisiones del manipulador y del entorno

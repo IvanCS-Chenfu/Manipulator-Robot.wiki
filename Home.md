@@ -86,7 +86,7 @@ flowchart LR
 
 ## 🧪 Prácticas y Trabajo Final
 
-Se prevé un paquete práctico por apartado, con nodos que permitan observar los cálculos matemáticos sobre un modelo seleccionable. Un componente común leerá y representará el modelo URDF para evitar repetir la lógica de carga en cada paquete.
+Se prevé un paquete práctico por apartado, con nodos que permitan observar los cálculos matemáticos sobre los modelos de referencia. Esos apartados usarán directamente los parámetros geométricos y físicos necesarios para cada ejemplo. La lectura automática de URDF se reserva para el Trabajo Final.
 
 > [!NOTE]
 > **Estado de la primera versión:** los recursos prácticos aún no están implementados. El Trabajo Final será validado con los tres modelos del entorno disponible. El objetivo general del lector será procesar URDF compatibles y explicar claramente qué dato falta o qué característica no puede manejar.
