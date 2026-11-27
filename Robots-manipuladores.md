@@ -598,22 +598,20 @@ La verificación debe cubrir varias configuraciones y usar una referencia indepe
 #### 🔧 Recursos prácticos pendientes
 
 - **TODO — Código:** crear pruebas de referencia del MCD que detecten eje invertido, orden articular incorrecto y transformación de herramienta omitida.
-- **TODO — Imagen:** mostrar marcos calculados y visibles en una postura conocida, con las diferencias anotadas.
-- **TODO — Vídeo:** grabar una postura deliberadamente mal configurada en el modelo y mostrar cómo una prueba numérica detecta la discrepancia.
 
-#### Tabla de comprobación del MCD con DH1
+#### Tabla visual de comprobación DH1
 
-La tabla fija tres configuraciones acumulativas para cada brazo: postura de referencia, cambio de $J_2$ y ese mismo cambio junto con uno en $J_3$. Para el SCARA, $J_3$ es prismático; por eso el segundo cambio es un desplazamiento de $s_3=0.050\,\mathrm{m}$ hacia abajo, equivalente a $d_3=-0.050\,\mathrm{m}$ en su tabla DH1. En UR5e y Gen3, $J_3$ gira $45^\circ$. Los vectores articulares muestran los ángulos en grados y el desplazamiento prismático en metros.
+Cada columna muestra el mismo brazo en una configuración distinta. Los marcos DH1 siguen los cambios de articulación: primero se altera $J_2$ y después se conserva ese cambio mientras se modifica también $J_3$. El SCARA usa un desplazamiento prismático de $0.050\,\mathrm{m}$ en $J_3$; UR5e y Gen3 giran $J_3$ otros $45^\circ$. El color identifica los ejes $x$ (rojo), $y$ (verde) y $z$ (azul).
 
-Cada resultado expresa la posición $p=(x,y,z)$ en metros y la orientación como cuaternión $(x,y,z,w)$ respecto a la base del robot; para Gen3 se usa la base $B$ y la interfaz $E$. Los valores se calcularon con la matriz DH1 explícita y se contrastaron con la composición de la implementación Python del apartado 2.1. La tabla sirve como referencia numérica para pruebas; no sustituye una comparación con una segunda biblioteca como Pinocchio.
-
-| Brazo | Referencia DH1 | Solo cambia $J_2$ | Se acumulan cambios en $J_2$ y $J_3$ |
+| Brazo | Referencia ($q=0$) | $J_2=+45^\circ$ | Cambio acumulado en $J_2$ y $J_3$ |
 |---|---|---|---|
-| SCARA RRP | $q=(0^\circ,0^\circ,0\,\mathrm{m})$<br>$p=(0.500000,0.000000,0.000000)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.000000,1.000000)$ | $q=(0^\circ,45^\circ,0\,\mathrm{m})$<br>$p=(0.426777,0.176777,0.000000)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.382683,0.923880)$ | $q=(0^\circ,45^\circ,0.050\,\mathrm{m})$<br>$p=(0.426777,0.176777,-0.050000)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.382683,0.923880)$ |
-| UR5e | $q=(0^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(-0.817200,-0.232900,0.062800)\,\mathrm{m}$<br>$Q_{xyzw}=(0.707107,0.000000,0.000000,0.707107)$ | $q=(0^\circ,45^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(-0.507349,-0.232900,-0.485846)\,\mathrm{m}$<br>$Q_{xyzw}=(0.653281,-0.270598,0.270598,0.653281)$ | $q=(0^\circ,45^\circ,45^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(-0.200820,-0.232900,-0.530220)\,\mathrm{m}$<br>$Q_{xyzw}=(0.500000,-0.500000,0.500000,0.500000)$ |
-| Kinova Gen3, 7 DoF | $q=(0^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(0.000000,-0.024600,1.187300)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.000000,1.000000)$ | $q=(0^\circ,45^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(0.638164,-0.024600,0.922964)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.382683,0.000000,0.923880)$ | $q=(0^\circ,45^\circ,45^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(0.631764,-0.020851,0.929364)\,\mathrm{m}$<br>$Q_{xyzw}=(-0.146447,0.353553,-0.353553,0.853553)$ |
+| SCARA RRP | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_dh1_marcos.png" alt="Marcos DH1 del SCARA en la configuración de referencia" width="300"> | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/comprobacion/scara_dh1_j2.png" alt="Marcos DH1 del SCARA con J2 girado 45 grados" width="300"> | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/comprobacion/scara_dh1_j2_j3.png" alt="Marcos DH1 del SCARA con J2 girado 45 grados y J3 desplazado 0.050 metros" width="300"> |
+| UR5e | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_dh1_marcos.png" alt="Marcos DH1 del UR5e en la configuración de referencia" width="300"> | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/comprobacion/ur5e_dh1_j2.png" alt="Marcos DH1 del UR5e con J2 girado 45 grados" width="300"> | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/comprobacion/ur5e_dh1_j2_j3.png" alt="Marcos DH1 del UR5e con J2 y J3 girados 45 grados" width="300"> |
+| Kinova Gen3, 7 DoF | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_dh1_marcos.png" alt="Marcos DH1 del Gen3 en la configuración de referencia" width="300"> | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/comprobacion/gen3_dh1_j2.png" alt="Marcos DH1 del Gen3 con J2 girado 45 grados" width="300"> | <img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/comprobacion/gen3_dh1_j2_j3.png" alt="Marcos DH1 del Gen3 con J2 y J3 girados 45 grados" width="300"> |
 
-Los resultados se redondean a seis decimales para presentarlos; las pruebas deben comparar las magnitudes sin redondear y con una tolerancia declarada. La tercera columna permite comprobar el efecto combinado de dos articulaciones y evita que la validación dependa solo de la postura neutra o de una perturbación aislada.
+Las imágenes son diagramas 3D generados por [`mcd_frames.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/mcd_frames.py). En cada caso se conserva la geometría DH1 y se actualizan la posición y orientación de los marcos con la configuración indicada. Sirven para comprobar visualmente que los marcos siguen la articulación que se ha movido; la prueba numérica independiente queda pendiente.
+
+- **TODO — Vídeo:** grabar una postura deliberadamente mal configurada en el modelo y mostrar cómo una prueba numérica detecta la discrepancia.
 
 ---
 
