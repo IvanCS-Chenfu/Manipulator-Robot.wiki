@@ -181,7 +181,7 @@ El **efector final** es la herramienta o punto de referencia que realiza la tare
 
 #### Tres estructuras de referencia
 
-Los tres brazos de referencia permiten comparar estructuras distintas: el SCARA RRP tiene 3 DoF (dos articulaciones rotacionales y una prismática), el UR5e tiene 6 DoF y el Kinova Gen3 tiene 7 DoF. Las capturas se tomaron en Gazebo con la simulación pausada para conservar la postura inicial. Los diagramas con los sistemas de referencia de cada joint se desarrollarán en [MCD](#s2-1) y [MCI](Cinematica-y-restricciones#s3-1), donde se verá cómo participa cada grado de libertad en los cálculos.
+Los tres brazos de referencia permiten comparar estructuras distintas: el SCARA RRP tiene 3 DoF (dos articulaciones rotacionales y una prismática), el UR5e tiene 6 DoF y el Kinova Gen3 tiene 7 DoF. Las capturas se tomaron en Gazebo con la simulación pausada para conservar la postura inicial. Los diagramas con los sistemas de referencia de cada joint se desarrollarán en [2.1, MCD](#s2-1) y [3.1, MCI](Cinematica-y-restricciones#s3-1), donde se verá cómo participa cada grado de libertad en los cálculos. **TODO:** al desarrollar esos subapartados, comprobar que cada enlace lleva al lugar donde se muestran los diagramas de los joints anunciados aquí.
 
 ![SCARA RRP de 3 DoF en Gazebo, sobre la mesa y con la simulación pausada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/1-Introduccion/scara-3dof-gazebo.png)
 
@@ -215,9 +215,9 @@ Un manipulador se modela como enlaces unidos por articulaciones. La configuraci�
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Diagrama del MCD](#s2-1) | Etiqueta los marcos de cada joint y muestra la cadena que se transforma. **TODO:** al desarrollar 2.1, comprobar que el enlace lleva al diagrama con los marcos articulares y que estos ayudan a identificar los DoF. |
-| [Diagrama de la MCI](Cinematica-y-restricciones#s3-1) | Muestra las articulaciones que configuran una solución para la pose objetivo. **TODO:** al desarrollar 3.1, comprobar que el enlace lleva al diagrama con los marcos articulares y que estos ayudan a identificar los DoF. |
-| [Espacio de trabajo](Cinematica-y-restricciones#s5-1) | Determina qué regiones puede alcanzar la estructura del brazo. |
+| [2.1. De la configuración a la pose del efector final](#s2-1) | Desarrolla cómo la cadena de articulaciones transforma la configuración en la pose de la herramienta. |
+| [3.1. Alcanzabilidad y soluciones](Cinematica-y-restricciones#s3-1) | Relaciona las articulaciones con las soluciones que alcanzan una pose objetivo. |
+| [5.1. Espacio de trabajo y alcanzabilidad](Cinematica-y-restricciones#s5-1) | Describe qué regiones puede alcanzar la estructura del brazo. |
 
 #### 📚 Bibliografía del subapartado
 
@@ -227,15 +227,15 @@ Un manipulador se modela como enlaces unidos por articulaciones. La configuraci�
 
 ### <a id="s1-2"></a>1.2. Configuración, estado y límites
 
-La **configuración** $q$ reúne las variables articulares que determinan la postura del brazo. En el SCARA RRP, por ejemplo, $q=(\theta_1,\theta_2,d_3)^T$: dos coordenadas angulares y una distancia. Cuando el brazo se mueve, estas variables cambian con el tiempo: $q(t)$ describe la configuración, $\dot q(t)$ sus velocidades articulares y $\ddot q(t)$ sus aceleraciones.
+La **configuración** $q$ reúne las variables articulares que determinan la postura del brazo. En el SCARA RRP, por ejemplo, $q=(\theta_1,\theta_2,d_3)^T$: dos coordenadas angulares y una distancia. El [MCD, subapartado 2.1](#s2-1), usa esa configuración para calcular la pose del efector final. **TODO:** al desarrollar 2.1, comprobar que el enlace lleva a la explicación de cómo se obtiene esa pose. Cuando el brazo se mueve, estas variables cambian con el tiempo: $q(t)$ describe la configuración, $\dot q(t)$ sus velocidades articulares y $\ddot q(t)$ sus aceleraciones.
 
-El **estado** reúne las variables necesarias para describir el sistema en un modelo de movimiento. Según el modelo, puede bastar la configuración o pueden incluirse también las velocidades. La aceleración y el par o fuerza articular $\tau$ tienen papeles distintos: $\ddot q$ describe cómo cambia la velocidad, mientras que $\tau$ representa un esfuerzo aplicado. No conviene llamar “estado” a todas estas magnitudes por igual.
+El **estado** reúne las variables necesarias para describir el sistema en un modelo de movimiento. Según el modelo, puede bastar la configuración o pueden incluirse también las velocidades. La aceleración y el par o fuerza articular $\tau$ tienen papeles distintos: $\ddot q$ describe cómo cambia la velocidad, mientras que $\tau$ representa un esfuerzo aplicado. Su papel en el movimiento se desarrolla en la [ecuación dinámica, subapartado 6.1](Dinamica-y-control#s6-1). **TODO:** al desarrollar 6.1, comprobar que el enlace amplía correctamente la relación entre movimiento y esfuerzo articular. No conviene llamar “estado” a todas estas magnitudes por igual.
 
 #### Estados y unidades
 
 Las unidades dependen del tipo de articulación. Para una articulación revoluta, posición, velocidad y aceleración se expresan en rad, rad/s y rad/s²; para una prismática, en m, m/s y m/s². Por eso, el vector $q$ puede combinar coordenadas con unidades distintas: cada componente debe interpretarse junto con su articulación y su unidad.
 
-Las articulaciones pueden tener límites de posición, velocidad, aceleración o esfuerzo. El límite de posición acota $q$; los de velocidad y aceleración acotan $\dot q$ y $\ddot q$; el de esfuerzo acota el par o la fuerza articular $\tau$. Aquí basta con reconocer qué magnitudes limitan y que una postura admisible debe respetar los límites aplicables. El análisis detallado de esos límites y otras restricciones se enlaza en [límites articulares y restricciones](Cinematica-y-restricciones#s5-4). Si falta un dato necesario, no se debe asumir que el límite físico es infinito: hay que declarar la hipótesis o pedir la información que falta.
+Las articulaciones pueden tener límites de posición, velocidad, aceleración o esfuerzo. El límite de posición acota $q$; los de velocidad y aceleración acotan $\dot q$ y $\ddot q$; el de esfuerzo acota el par o la fuerza articular $\tau$. Aquí basta con reconocer qué magnitudes limitan y que una postura admisible debe respetar los límites aplicables. El [MCI, subapartado 3.1](Cinematica-y-restricciones#s3-1), permite ver por qué una solución geométrica también debe ser compatible con la configuración articular. **TODO:** al desarrollar 3.1, comprobar que el enlace explica cómo los límites pueden descartar soluciones. El análisis detallado de límites y otras restricciones se desarrolla en [5.4, límites articulares y restricciones](Cinematica-y-restricciones#s5-4). **TODO:** al desarrollar 5.4, comprobar que el enlace cubre las magnitudes y configuraciones admisibles mencionadas aquí. Si falta un dato necesario, no se debe asumir que el límite físico es infinito: hay que declarar la hipótesis o pedir la información que falta.
 
 #### Configuración admisible
 
@@ -245,7 +245,7 @@ $$
 q_{i,\min} \le q_i \le q_{i,\max}.
 $$
 
-Las articulaciones continuas y otras restricciones requieren un tratamiento específico, que se desarrolla en [límites articulares y restricciones](Cinematica-y-restricciones#s5-4). En un modelo cinemático, una articulación continua no debe tratarse como si tuviese un intervalo finito ordinario, salvo que la aplicación imponga uno.
+Las articulaciones continuas y otras restricciones requieren un tratamiento específico, que se desarrolla en [5.4, límites articulares y restricciones](Cinematica-y-restricciones#s5-4). **TODO:** comprobar al desarrollar 5.4 que allí se explica el tratamiento de articulaciones continuas. En un modelo cinemático, una articulación continua no debe tratarse como si tuviese un intervalo finito ordinario, salvo que la aplicación imponga uno. El cumplimiento de límites durante el seguimiento de un movimiento se aplicará en [8.2, seguimiento articular y cartesiano](Dinamica-y-control#s8-2). **TODO:** al desarrollar 8.2, comprobar que el enlace lleva al apartado donde se relacionan las referencias de movimiento con los límites articulares.
 
 #### ⚠️ Errores frecuentes
 
@@ -264,12 +264,12 @@ La postura, velocidad, aceleración y esfuerzo son datos distintos. Los límites
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Articulaciones y grados de libertad](#s1-1) | Introduce los tipos de articulación que determinan las coordenadas de $q$. **TODO:** al completar 1.1, comprobar que este enlace conduce a la explicación necesaria. |
-| [MCD: configuración y pose](#s2-1) | Usa una configuración articular para calcular la pose del efector final. **TODO:** al completar 2.1, comprobar que este enlace conduce al uso de $q$ en el MCD. |
-| [MCI y límites articulares](Cinematica-y-restricciones#s3-1) | Explica que los límites pueden descartar soluciones geométricas. **TODO:** al completar 3.1, comprobar que esta relación queda explicada allí. |
-| [Límites articulares y restricciones](Cinematica-y-restricciones#s5-4) | Desarrolla cómo se caracterizan las configuraciones admisibles. **TODO:** al completar 5.4, comprobar que este destino cubre los límites mencionados aquí. |
-| [Ecuación dinámica](Dinamica-y-control#s6-1) | Relaciona el movimiento con las fuerzas y pares aplicados. **TODO:** al completar 6.1, comprobar que este enlace aclara el papel de $\tau$. |
-| [Seguimiento articular y cartesiano](Dinamica-y-control#s8-2) | Aplicará los límites durante el seguimiento de una referencia. **TODO:** al completar 8.2, comprobar que este enlace apunta al tratamiento de límites en trayectorias. |
+| [1.1. Enlaces, articulaciones y grados de libertad](#s1-1) | Identifica las articulaciones cuyas variables forman la configuración $q$. |
+| [2.1. De la configuración a la pose del efector final](#s2-1) | Usa $q$ para calcular la pose del efector final. |
+| [3.1. Alcanzabilidad y soluciones](Cinematica-y-restricciones#s3-1) | Relaciona la configuración con las soluciones que alcanzan una pose objetivo y con sus límites. |
+| [5.4. Límites articulares y restricciones de movimiento](Cinematica-y-restricciones#s5-4) | Detalla las restricciones que determinan las configuraciones admisibles. |
+| [6.1. Ecuación dinámica y significado de sus términos](Dinamica-y-control#s6-1) | Explica cómo se relacionan movimiento, dinámica y esfuerzo articular. |
+| [8.2. Seguimiento articular y cartesiano](Dinamica-y-control#s8-2) | Aplica las restricciones articulares al seguimiento de un movimiento. |
 
 #### 📚 Bibliografía del subapartado
 
