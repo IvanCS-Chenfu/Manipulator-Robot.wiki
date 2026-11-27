@@ -479,16 +479,74 @@ Cada comparación debe guardar modelo/versión, configuración, unidades, marcos
 
 El éxito no significa que cualquier URDF imaginable o cualquier simulador esté validado. Significa que la compatibilidad implementada está delimitada, los tres modelos previstos pasan las pruebas acordadas, los fallos de información se diagnostican y las diferencias restantes se explican.
 
-### Código y recursos
+### Flujo implementado: del URDF a los marcos en RViz2
 
-- **TODO — Workspace y paquetes:** crear el componente común de modelo/URDF y un paquete práctico por apartado; documentar dependencias en las wikis de programación y ROS 2.
+El primer bloque práctico del Trabajo Final calcula el MCD de un URDF y muestra sus marcos articulares mientras se mueve el modelo en Gazebo. El programa propio calcula esos marcos a partir de la geometría del URDF y de las posiciones articulares observadas; no toma las transformaciones TF del modelo.
+
+#### 1. Seleccionar y preparar el URDF
+
+En `config/mcd.yaml` se elige `scara_rrp`, `ur5e` o `kinova_gen3`, junto con el `base_link` y el `tip_link` que delimitan la cadena. El SCARA ya está descrito en URDF; los modelos UR5e y Gen3 se expanden desde Xacro. Las referencias `package://` se resuelven para que Gazebo encuentre las mallas y convierta el modelo a SDF. La expansión prepara el modelo de simulación; el nodo MCD recibe la descripción URDF y trabaja sobre sus datos cinemáticos.
+
+#### 2. Extraer los datos cinemáticos necesarios
+
+El lector recorre los `<link>` y `<joint>` de la descripción. De cada joint toma el nombre, el tipo, los links padre e hijo, el origen (`xyz` y `rpy`) y el eje de movimiento (`axis`). También lee los límites articulares si están declarados. El origen coloca el marco del joint respecto a su link padre; el eje de URDF se expresa en el marco del joint. El lector compone esas transformaciones para expresar los orígenes y ejes en la base seleccionada.
+
+Para el MCD se necesitan la topología, el tipo de articulación, sus orígenes y ejes. Las mallas visuales, las geometrías de colisión y las inercias no determinan esta cadena cinemática. Los límites se conservan en la representación del joint, pero esta demostración no limita el arrastre en Gazebo ni recorta las posiciones recibidas. Se admiten joints `fixed`, `revolute`, `continuous` y `prismatic`; los tipos no compatibles se informan como error.
+
+#### 3. Seleccionar y validar la cadena
+
+Partiendo del `tip_link`, el lector sigue la relación padre-hijo hacia atrás hasta el `base_link`, invierte la secuencia y obtiene el tramo serial que se va a calcular. Comprueba que ambos links existan, que cada link hijo tenga un único joint padre y que no haya ciclos ni huecos en el recorrido. Los joints fijos contribuyen a la transformación geométrica, pero no son variables articulares.
+
+#### 4. Construir el grafo articular
+
+Cada joint móvil se convierte en un vértice con su nombre, tipo, posición y eje expresados en la base. Hay una arista dirigida entre cada par de joints móviles consecutivos. Para formarla, el algoritmo calcula la normal común entre sus ejes y obtiene los parámetros geométricos de la asignación DH: separación entre ejes `a`, desplazamiento sobre el eje anterior `d`, torsión entre ejes `alpha` y desfase angular `theta0`. También guarda las transformaciones fijas entre la base, el primer marco DH y el efector.
+
+La cadena queda como un grafo dirigido con los joints móviles como vértices y las relaciones DH consecutivas como aristas. Así se separa la lectura genérica de la estructura URDF de la elección posterior de DH1 o DH2.
+
+#### 5. Crear las matrices DH y calcular el MCD
+
+El parámetro `dh_convention` selecciona qué matriz se asigna a cada fila. Para DH1 se usa la convención clásica:
+
+$$
+A_i^{DH1}=R_z(\theta_i)T_z(d_i)T_x(a_i)R_x(\alpha_i).
+$$
+
+Para DH2 se usa la convención modificada de Craig:
+
+$$
+A_i^{DH2}=R_x(\alpha_{i-1})T_x(a_{i-1})R_z(\theta_i)T_z(d_i).
+$$
+
+En un joint revoluto, su posición `q_i` se suma a `theta0`; en uno prismático, se suma a `d`. La fila final y los desplazamientos fijos de base y efector se conservan por separado cuando hace falta. El MCD multiplica las matrices en el orden de la cadena y guarda tanto los marcos intermedios como la pose resultante del efector. Se puede cambiar entre `dh1` y `dh2` al ejecutar el nodo; los marcos intermedios cambian con la asignación, aunque ambas convenciones representan la misma pose física final.
+
+#### 6. Obtener las posiciones mientras se mueve el robot
+
+Gazebo carga el modelo articulado en `empty` con la mesa. El plugin `MouseDrag` permite aplicar fuerzas o torques a un link con el ratón; al moverse el brazo, cambian las posiciones de sus joints. No se usa `ros2_control` para ordenar el movimiento.
+
+El sistema nativo `JointStatePublisher` de Gazebo publica el estado de los joints en Gazebo Transport. El nodo `gazebo_joint_state_bridge` convierte sus nombres y posiciones a `sensor_msgs/JointState` y los publica en `/joint_states`. El nodo MCD empareja cada posición por el nombre del joint y espera si falta alguno de los joints de la cadena seleccionada.
+
+#### 7. Publicar y visualizar los marcos calculados
+
+Con las posiciones actuales, el nodo evalúa de nuevo el producto de matrices DH y publica los ejes `x`, `y` y `z` de cada marco como un `MarkerArray` en `/mcd/frames`. RViz2 muestra esos marcadores con el marco fijo `mcd_world`. Un transformado identidad entre `world` y `mcd_world` sirve únicamente como marco de referencia de visualización; no aporta la pose de los joints. Por tanto, los marcos móviles que se ven en RViz2 son el resultado del MCD aplicado al URDF y a `/joint_states`.
+
+### Vídeos de la demostración
+
+En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2 los marcos articulares calculados por el MCD.
+
+| Robot | Articulaciones | Resultado |
+|---|---:|---|
+| SCARA RRP | 3 DoF: 2 revolutas y 1 prismática | [Ver vídeo del SCARA](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/scara.webm) |
+| UR5e | 6 DoF: 6 revolutas | [Ver vídeo del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/ur5e.webm) |
+| Kinova Gen3 | 7 DoF: 7 revolutas | [Ver vídeo del Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/gen3.webm) |
+
+### Código y recursos pendientes
+
+El flujo de MCD descrito arriba está implementado en el workspace de Gazebo. Los archivos principales son [`scene.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/scene.py), [`urdf_graph.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/urdf_graph.py), [`dh.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/dh.py), [`gazebo_joint_state_bridge.cpp`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_gz_joint_state_bridge/src/gazebo_joint_state_bridge.cpp), [`mcd_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/mcd_node.py) y [`mcd.launch.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/launch/mcd.launch.py).
+
 - **TODO — Pruebas:** diseñar casos unitarios para MCD, MCI, Jacobianos, dinámica, datos incompletos y características no soportadas.
 - **TODO — Comparador:** implementar evaluación propia/Pinocchio para matrices, vectores y pares bajo entradas idénticas.
 - **TODO — Comparación de control:** usar una única ley con backends intercambiables y métricas reproducibles.
-
-### Vídeo
-
-- **TODO — Grabación del usuario:** mostrar el selector de los tres modelos, la lectura del URDF, resultados de MCD/MCI/Jacobiano/dinámica y un movimiento de control; cerrar con gráficas de comparación propia/Pinocchio y un caso de error diagnóstico.
+- **TODO — Vídeo global del Trabajo Final:** integrar los futuros bloques de MCI, Jacobianos, dinámica y control, y cerrar con la comparación propia/Pinocchio. La demostración práctica del MCD ya está enlazada arriba.
 
 ### Posibles ampliaciones
 
@@ -505,6 +563,9 @@ El proyecto conecta estructura, cinemática, dinámica, restricciones e interacc
 | Fuente utilizada | Decisión o concepto respaldado |
 |---|---|
 | [`urdfdom`](https://github.com/ros/urdfdom) | Estructura y versiones del formato URDF y clases de articulación representables. |
+| [Gazebo Sim 8: JointStatePublisher](https://gazebosim.org/api/sim/8/jointcontrollers.html) | Publicación del estado de articulaciones desde la simulación. |
+| [Gazebo Harmonic: ROS 2 interoperability](https://gazebosim.org/docs/harmonic/ros2_interop/) | Conversión entre mensajes de Gazebo Transport y mensajes ROS 2. |
+| [Gazebo Sim 8: Mouse Drag](https://gazebosim.org/api/sim/8/mouse_drag.html) | Interacción con links mediante fuerzas y torques aplicados con el ratón. |
 | [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Algoritmos independientes de cinemática y dinámica previstos para comparación. |
 | [Modern Robotics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Definiciones matemáticas de cinemática, Jacobianos, dinámica y control integradas en las pruebas. |
 

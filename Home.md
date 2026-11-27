@@ -4,7 +4,7 @@
 
 Esta wiki desarrolla la teoría propia de robots manipuladores y la conecta con un workspace práctico en ROS 2 y simulaciones en Gazebo/RViz2. No es un curso de programación, ROS 2, Gazebo ni métodos matemáticos generales: cuando haga falta uno de esos temas, enlaza a las wikis relacionadas.
 
-La primera versión cubre todos los apartados acordados. Los ejercicios de código completos, paquetes, imágenes y vídeos están señalados como TODO; se crearán y revisarán después de aceptar el contenido teórico.
+La primera versión cubre los apartados teóricos acordados y sus recursos prácticos se desarrollan de forma incremental. Ya está implementado el flujo de MCD del Trabajo Final para los tres robots de referencia, con una demostración en vídeo por cada uno; el resto de códigos, pruebas, figuras y vídeos sigue señalado como pendiente en su apartado.
 
 ## 🎯 Qué aprenderás
 
@@ -86,17 +86,17 @@ flowchart LR
 
 ## 🧪 Prácticas y Trabajo Final
 
-Se prevé un paquete práctico por apartado, con nodos que permitan observar los cálculos matemáticos sobre los modelos de referencia. Esos apartados usarán directamente los parámetros geométricos y físicos necesarios para cada ejemplo. La lectura automática de URDF se reserva para el Trabajo Final.
+Se prevé un paquete práctico por apartado, con nodos que permitan observar los cálculos matemáticos sobre los modelos de referencia. El primer bloque del Trabajo Final ya lee los datos cinemáticos del URDF, construye el grafo de joints, calcula DH1/DH2 y actualiza los marcos en RViz2 a partir de los estados articulares de Gazebo. Las demás capacidades del Trabajo Final se completarán progresivamente.
 
 > [!NOTE]
-> **Estado de la primera versión:** los recursos prácticos aún no están implementados. El Trabajo Final será validado con los tres modelos del entorno disponible. El objetivo general del lector será procesar URDF compatibles y explicar claramente qué dato falta o qué característica no puede manejar.
+> **Estado:** el flujo MCD se ha ejecutado con SCARA RRP, UR5e y Kinova Gen3. El lector informa los campos o tipos de articulación que no puede procesar; MCI, Jacobianos, dinámica y comparación con Pinocchio siguen pendientes.
 
 ## 🛠️ Recursos pendientes
 
 - **TODO — Paquetes y códigos:** crear los paquetes de cada apartado y nodos didácticos que muestren cálculos, errores y salidas; cada recurso queda descrito en su subapartado.
 - **TODO — Diagramas e imágenes:** preparar ilustraciones propias de marcos, Jacobianos, colisiones, contacto y controles cuando ayuden a observar una relación matemática.
-- **TODO — Vídeos de simulación:** el usuario grabará demostraciones en Gazebo/RViz2 con las consignas, magnitudes y criterios de observación indicados en cada subapartado.
-- **TODO — Integración de actuadores simulados:** la documentación disponible del paquete de simulación indica que la articulación de los brazos todavía requiere integración de accionamiento para que los comandos produzcan movimiento en Gazebo.
+- **TODO — Vídeos de simulación restantes:** están listos los tres vídeos del MCD del Trabajo Final; el usuario grabará las demostraciones de los demás apartados cuando se desarrollen.
+- **TODO — Comandos articulares simulados:** el MCD ya se demuestra arrastrando links con el ratón en Gazebo. Una interfaz que mueva los joints mediante comandos queda fuera de este bloque y podrá integrarse en los apartados de control.
 
 ## 🔗 Conexiones con otras wikis
 
