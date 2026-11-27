@@ -553,10 +553,6 @@ Para cada robot, el MCD sale de elegir una convención, llenar su tabla de acuer
 | [Craig, Introduction to Robotics: Mechanics and Control](https://books.google.com/books/about/Introduction_to_Robotics.html?id=MqMeAQAAIAAJ) | Convención DH modificada y ubicación proximal de los marcos. |
 | [Modern Robotics, caps. 3–4](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Pose, transformaciones homogéneas y composición de la cadena cinemática. |
 
-#### 🔧 Recurso audiovisual pendiente
-
-- **TODO — Vídeo:** grabar la comparación de un brazo en DH1 y DH2, explicar la lectura de su tabla y mostrar que ambas composiciones dan la misma pose final.
-
 ### <a id="s2-2"></a>2.2. Comprobación del MCD
 
 Una salida plausible no demuestra que el MCD sea correcto. El resultado debe comprobarse con configuraciones de referencia y con un cálculo independiente de la misma pose.
