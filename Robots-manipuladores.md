@@ -601,6 +601,20 @@ La verificación debe cubrir varias configuraciones y usar una referencia indepe
 - **TODO — Imagen:** mostrar marcos calculados y visibles en una postura conocida, con las diferencias anotadas.
 - **TODO — Vídeo:** grabar una postura deliberadamente mal configurada en el modelo y mostrar cómo una prueba numérica detecta la discrepancia.
 
+#### Tabla de comprobación del MCD con DH1
+
+La tabla fija tres configuraciones acumulativas para cada brazo: postura de referencia, cambio de $J_2$ y ese mismo cambio junto con uno en $J_3$. Para el SCARA, $J_3$ es prismático; por eso el segundo cambio es un desplazamiento de $s_3=0.050\,\mathrm{m}$ hacia abajo, equivalente a $d_3=-0.050\,\mathrm{m}$ en su tabla DH1. En UR5e y Gen3, $J_3$ gira $45^\circ$. Los vectores articulares muestran los ángulos en grados y el desplazamiento prismático en metros.
+
+Cada resultado expresa la posición $p=(x,y,z)$ en metros y la orientación como cuaternión $(x,y,z,w)$ respecto a la base del robot; para Gen3 se usa la base $B$ y la interfaz $E$. Los valores se calcularon con la matriz DH1 explícita y se contrastaron con la composición de la implementación Python del apartado 2.1. La tabla sirve como referencia numérica para pruebas; no sustituye una comparación con una segunda biblioteca como Pinocchio.
+
+| Brazo | Referencia DH1 | Solo cambia $J_2$ | Se acumulan cambios en $J_2$ y $J_3$ |
+|---|---|---|---|
+| SCARA RRP | $q=(0^\circ,0^\circ,0\,\mathrm{m})$<br>$p=(0.500000,0.000000,0.000000)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.000000,1.000000)$ | $q=(0^\circ,45^\circ,0\,\mathrm{m})$<br>$p=(0.426777,0.176777,0.000000)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.382683,0.923880)$ | $q=(0^\circ,45^\circ,0.050\,\mathrm{m})$<br>$p=(0.426777,0.176777,-0.050000)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.382683,0.923880)$ |
+| UR5e | $q=(0^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(-0.817200,-0.232900,0.062800)\,\mathrm{m}$<br>$Q_{xyzw}=(0.707107,0.000000,0.000000,0.707107)$ | $q=(0^\circ,45^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(-0.507349,-0.232900,-0.485846)\,\mathrm{m}$<br>$Q_{xyzw}=(0.653281,-0.270598,0.270598,0.653281)$ | $q=(0^\circ,45^\circ,45^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(-0.200820,-0.232900,-0.530220)\,\mathrm{m}$<br>$Q_{xyzw}=(0.500000,-0.500000,0.500000,0.500000)$ |
+| Kinova Gen3, 7 DoF | $q=(0^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(0.000000,-0.024600,1.187300)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.000000,0.000000,1.000000)$ | $q=(0^\circ,45^\circ,0^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(0.638164,-0.024600,0.922964)\,\mathrm{m}$<br>$Q_{xyzw}=(0.000000,0.382683,0.000000,0.923880)$ | $q=(0^\circ,45^\circ,45^\circ,0^\circ,0^\circ,0^\circ,0^\circ)$<br>$p=(0.631764,-0.020851,0.929364)\,\mathrm{m}$<br>$Q_{xyzw}=(-0.146447,0.353553,-0.353553,0.853553)$ |
+
+Los resultados se redondean a seis decimales para presentarlos; las pruebas deben comparar las magnitudes sin redondear y con una tolerancia declarada. La tercera columna permite comprobar el efecto combinado de dos articulaciones y evita que la validación dependa solo de la postura neutra o de una perturbación aislada.
+
 ---
 
 ## ➡️ Continuar
