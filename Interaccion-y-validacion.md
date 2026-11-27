@@ -531,13 +531,11 @@ Con las posiciones actuales, el nodo evalúa de nuevo el producto de matrices DH
 
 ### Vídeos de la demostración
 
-En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2 los marcos articulares calculados por el MCD.
+[scara.webm](https://github.com/user-attachments/assets/f5d393cb-e078-4673-aee7-99d8c4f28a86)
 
-| Robot | Articulaciones | Resultado |
-|---|---:|---|
-| SCARA RRP | 3 DoF: 2 revolutas y 1 prismática | [Ver vídeo del SCARA](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/scara.webm) |
-| UR5e | 6 DoF: 6 revolutas | [Ver vídeo del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/ur5e.webm) |
-| Kinova Gen3 | 7 DoF: 7 revolutas | [Ver vídeo del Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/gen3.webm) |
+[ur5e.webm](https://github.com/user-attachments/assets/ff09d437-6a8f-46d0-80c1-e14b759ff913)
+
+[gen3.webm](https://github.com/user-attachments/assets/727d7cde-9f8b-401b-961e-9f916bb24455)
 
 ### Código y recursos pendientes
 
