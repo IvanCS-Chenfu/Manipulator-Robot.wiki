@@ -227,23 +227,25 @@ Un manipulador se modela como enlaces unidos por articulaciones. La configuraci�
 
 ### <a id="s1-2"></a>1.2. Configuración, estado y límites
 
-La **configuración** $q$ describe la postura. Para hablar del movimiento también necesitamos su velocidad $\dot q$ y aceleración $\ddot q$. Para razonar sobre fuerzas articulares se usa $\tau$, el vector de pares o fuerzas aplicados a las articulaciones. Estas magnitudes no son intercambiables: una postura no determina por sí sola la velocidad ni el esfuerzo.
+La **configuración** $q$ reúne las variables articulares que determinan la postura del brazo. En el SCARA RRP, por ejemplo, $q=(\theta_1,\theta_2,d_3)^T$: dos coordenadas angulares y una distancia. Cuando el brazo se mueve, estas variables cambian con el tiempo: $q(t)$ describe la configuración, $\dot q(t)$ sus velocidades articulares y $\ddot q(t)$ sus aceleraciones.
+
+El **estado** reúne las variables necesarias para describir el sistema en un modelo de movimiento. Según el modelo, puede bastar la configuración o pueden incluirse también las velocidades. La aceleración y el par o fuerza articular $\tau$ tienen papeles distintos: $\ddot q$ describe cómo cambia la velocidad, mientras que $\tau$ representa un esfuerzo aplicado. No conviene llamar “estado” a todas estas magnitudes por igual.
 
 #### Estados y unidades
 
-Para una articulación revoluta, posición, velocidad y aceleración se expresan habitualmente en rad, rad/s y rad/s². Para una prismática, se usan m, m/s y m/s². Un controlador o algoritmo que combine articulaciones debe respetar sus unidades y tipos.
+Las unidades dependen del tipo de articulación. Para una articulación revoluta, posición, velocidad y aceleración se expresan en rad, rad/s y rad/s²; para una prismática, en m, m/s y m/s². Por eso, el vector $q$ puede combinar coordenadas con unidades distintas: cada componente debe interpretarse junto con su articulación y su unidad.
 
-Las articulaciones pueden tener límites de posición, velocidad, aceleración o esfuerzo. Algunos límites pueden no estar especificados para el modelo de referencia. Una ausencia no significa que el límite físico sea infinito; significa que el cálculo no dispone de ese dato y debe declarar la hipótesis adoptada o indicar que necesita información adicional.
+Las articulaciones pueden tener límites de posición, velocidad, aceleración o esfuerzo. El límite de posición acota $q$; los de velocidad y aceleración acotan $\dot q$ y $\ddot q$; el de esfuerzo acota el par o la fuerza articular $\tau$. Aquí basta con reconocer qué magnitudes limitan y que una postura admisible debe respetar los límites aplicables. El análisis detallado de esos límites y otras restricciones se enlaza en [límites articulares y restricciones](Cinematica-y-restricciones#s5-4). Si falta un dato necesario, no se debe asumir que el límite físico es infinito: hay que declarar la hipótesis o pedir la información que falta.
 
 #### Configuración admisible
 
-El conjunto de configuraciones admisibles depende de los intervalos permitidos y de las restricciones. Para articulaciones con límites, una configuración válida satisface, por ejemplo,
+El conjunto de configuraciones admisibles depende de los límites y de las demás restricciones del brazo y de su tarea. Para una articulación con límites de posición, una configuración válida satisface, por ejemplo,
 
 $$
 q_{i,\min} \le q_i \le q_{i,\max}.
 $$
 
-Una articulación continua se modela con una coordenada angular que puede envolver varias vueltas; no debe tratarse como si tuviese un intervalo finito ordinario, salvo que la aplicación imponga uno.
+Las articulaciones continuas y otras restricciones requieren un tratamiento específico, que se desarrolla en [límites articulares y restricciones](Cinematica-y-restricciones#s5-4). En un modelo cinemático, una articulación continua no debe tratarse como si tuviese un intervalo finito ordinario, salvo que la aplicación imponga uno.
 
 #### ⚠️ Errores frecuentes
 
@@ -262,21 +264,26 @@ La postura, velocidad, aceleración y esfuerzo son datos distintos. Los límites
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [MCI y límites](Cinematica-y-restricciones#s5-4) | Una solución geométrica debe filtrarse por las restricciones articulares. |
+| [Articulaciones y grados de libertad](#s1-1) | Introduce los tipos de articulación que determinan las coordenadas de $q$. |
+| [MCD: configuración y pose](#s2-1) | Usa una configuración articular para calcular la pose del efector final. |
+| [MCI y límites articulares](Cinematica-y-restricciones#s3-1) | Las soluciones geométricas se evalúan según la configuración articular que requieren. |
+| [Límites articulares y restricciones](Cinematica-y-restricciones#s5-4) | Desarrolla cómo se caracterizan las configuraciones admisibles. |
 | [Ecuación dinámica](Dinamica-y-control#s6-1) | Relaciona movimiento, gravedad, fuerzas externas y comandos articulares. |
 | [Control de trayectorias](Dinamica-y-control#a8) | Evalúa si el movimiento de referencia respeta límites. |
+| Aplicación práctica de la admisibilidad durante una trayectoria | [Apartado pendiente](/pendiente). **TODO:** sustituir este destino por el enlace al subapartado práctico de control de trayectorias cuando se cree; allí se enlazará la validación de posiciones articulares con una trayectoria concreta. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, caps. 2 y 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Configuraciones, restricciones y variables de control. |
+| [Modern Robotics, cap. 2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Configuración del robot y coordenadas articulares. |
+| [Modern Robotics, 10.1: Overview of Motion Planning](https://modernrobotics.northwestern.edu/nu-gm-book-resource/10-1-overview-of-motion-planning/) | El estado depende de las variables que requiere el modelo y de la entrada de control considerada. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código:** usar los límites de posición definidos para el modelo de referencia y validar configuraciones, indicando qué joint incumple cada restricción.
-- **TODO — Imagen:** comparar una configuración admisible con otra que excede un límite, marcando la articulación y unidad afectadas.
-- **TODO — Vídeo:** variar una articulación desde su rango permitido y mostrar cómo el diagnóstico identifica un comando rechazado.
+- **TODO — Código:** implementar un validador de un vector $q$ frente a intervalos de ejemplo explícitos; señalará articulación, valor, unidad y límite incumplido, y distinguirá un límite desconocido de uno ilimitado.
+- **TODO — Figuras de Gazebo:** capturar dos posturas estáticas comparables del mismo brazo con la simulación pausada, una admisible y otra fuera de un límite. Anotar la articulación y su intervalo; la figura ilustrará la postura y el validador determinará si cumple.
+- **TODO — Vídeo:** mostrar esas posturas estáticas junto con las respuestas del validador para una configuración válida y otra inválida. No se supondrá que el brazo se mueva ni que Gazebo rechace por sí solo una configuración.
 
 ## <a id="a2"></a>2. Modelo Cinemático Directo MCD
 
