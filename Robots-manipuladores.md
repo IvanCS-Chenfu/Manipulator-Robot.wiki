@@ -215,8 +215,8 @@ Un manipulador se modela como enlaces unidos por articulaciones. La configuraci�
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Diagrama del MCD](#s2-1) | Etiqueta los marcos de cada joint y muestra la cadena que se transforma. |
-| [Diagrama de la MCI](Cinematica-y-restricciones#s3-1) | Muestra las articulaciones que configuran una solución para la pose objetivo. |
+| [Diagrama del MCD](#s2-1) | Etiqueta los marcos de cada joint y muestra la cadena que se transforma. **TODO:** al desarrollar 2.1, comprobar que el enlace lleva al diagrama con los marcos articulares y que estos ayudan a identificar los DoF. |
+| [Diagrama de la MCI](Cinematica-y-restricciones#s3-1) | Muestra las articulaciones que configuran una solución para la pose objetivo. **TODO:** al desarrollar 3.1, comprobar que el enlace lleva al diagrama con los marcos articulares y que estos ayudan a identificar los DoF. |
 | [Espacio de trabajo](Cinematica-y-restricciones#s5-1) | Determina qué regiones puede alcanzar la estructura del brazo. |
 
 #### 📚 Bibliografía del subapartado
