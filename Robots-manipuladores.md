@@ -264,13 +264,12 @@ La postura, velocidad, aceleración y esfuerzo son datos distintos. Los límites
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Articulaciones y grados de libertad](#s1-1) | Introduce los tipos de articulación que determinan las coordenadas de $q$. |
-| [MCD: configuración y pose](#s2-1) | Usa una configuración articular para calcular la pose del efector final. |
-| [MCI y límites articulares](Cinematica-y-restricciones#s3-1) | Las soluciones geométricas se evalúan según la configuración articular que requieren. |
-| [Límites articulares y restricciones](Cinematica-y-restricciones#s5-4) | Desarrolla cómo se caracterizan las configuraciones admisibles. |
-| [Ecuación dinámica](Dinamica-y-control#s6-1) | Relaciona movimiento, gravedad, fuerzas externas y comandos articulares. |
-| [Control de trayectorias](Dinamica-y-control#a8) | Evalúa si el movimiento de referencia respeta límites. |
-| Aplicación práctica de la admisibilidad durante una trayectoria | [Apartado pendiente](/pendiente). **TODO:** sustituir este destino por el enlace al subapartado práctico de control de trayectorias cuando se cree; allí se enlazará la validación de posiciones articulares con una trayectoria concreta. |
+| [Articulaciones y grados de libertad](#s1-1) | Introduce los tipos de articulación que determinan las coordenadas de $q$. **TODO:** al completar 1.1, comprobar que este enlace conduce a la explicación necesaria. |
+| [MCD: configuración y pose](#s2-1) | Usa una configuración articular para calcular la pose del efector final. **TODO:** al completar 2.1, comprobar que este enlace conduce al uso de $q$ en el MCD. |
+| [MCI y límites articulares](Cinematica-y-restricciones#s3-1) | Explica que los límites pueden descartar soluciones geométricas. **TODO:** al completar 3.1, comprobar que esta relación queda explicada allí. |
+| [Límites articulares y restricciones](Cinematica-y-restricciones#s5-4) | Desarrolla cómo se caracterizan las configuraciones admisibles. **TODO:** al completar 5.4, comprobar que este destino cubre los límites mencionados aquí. |
+| [Ecuación dinámica](Dinamica-y-control#s6-1) | Relaciona el movimiento con las fuerzas y pares aplicados. **TODO:** al completar 6.1, comprobar que este enlace aclara el papel de $\tau$. |
+| [Seguimiento articular y cartesiano](Dinamica-y-control#s8-2) | Aplicará los límites durante el seguimiento de una referencia. **TODO:** al completar 8.2, comprobar que este enlace apunta al tratamiento de límites en trayectorias. |
 
 #### 📚 Bibliografía del subapartado
 
@@ -278,12 +277,6 @@ La postura, velocidad, aceleración y esfuerzo son datos distintos. Los límites
 |---|---|
 | [Modern Robotics, cap. 2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Configuración del robot y coordenadas articulares. |
 | [Modern Robotics, 10.1: Overview of Motion Planning](https://modernrobotics.northwestern.edu/nu-gm-book-resource/10-1-overview-of-motion-planning/) | El estado depende de las variables que requiere el modelo y de la entrada de control considerada. |
-
-#### 🔧 Recursos prácticos pendientes
-
-- **TODO — Código:** implementar un validador de un vector $q$ frente a intervalos de ejemplo explícitos; señalará articulación, valor, unidad y límite incumplido, y distinguirá un límite desconocido de uno ilimitado.
-- **TODO — Figuras de Gazebo:** capturar dos posturas estáticas comparables del mismo brazo con la simulación pausada, una admisible y otra fuera de un límite. Anotar la articulación y su intervalo; la figura ilustrará la postura y el validador determinará si cumple.
-- **TODO — Vídeo:** mostrar esas posturas estáticas junto con las respuestas del validador para una configuración válida y otra inválida. No se supondrá que el brazo se mueva ni que Gazebo rechace por sí solo una configuración.
 
 ## <a id="a2"></a>2. Modelo Cinemático Directo MCD
 
