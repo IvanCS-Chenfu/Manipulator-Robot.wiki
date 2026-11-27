@@ -181,7 +181,19 @@ El **efector final** es la herramienta o punto de referencia que realiza la tare
 
 #### Tres estructuras de referencia
 
-Los tres brazos de referencia permiten comparar estructuras distintas: el SCARA RRP tiene 3 DoF (dos articulaciones rotacionales y una prismática), el UR5e tiene 6 DoF y el Kinova Gen3 tiene 7 DoF. Las capturas de Gazebo de esta sección los mostrarán en posturas reconocibles. Los diagramas con los sistemas de referencia de cada joint se desarrollarán en [MCD](#s2-1) y [MCI](Cinematica-y-restricciones#s3-1), donde se verá cómo participa cada grado de libertad en los cálculos.
+Los tres brazos de referencia permiten comparar estructuras distintas: el SCARA RRP tiene 3 DoF (dos articulaciones rotacionales y una prismática), el UR5e tiene 6 DoF y el Kinova Gen3 tiene 7 DoF. Las capturas se tomaron en Gazebo con la simulación pausada para conservar la postura inicial. Los diagramas con los sistemas de referencia de cada joint se desarrollarán en [MCD](#s2-1) y [MCI](Cinematica-y-restricciones#s3-1), donde se verá cómo participa cada grado de libertad en los cálculos.
+
+![SCARA RRP de 3 DoF en Gazebo, sobre la mesa y con la simulación pausada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/1-Introduccion/scara-3dof-gazebo.png)
+
+*Figura 1.1.a. SCARA RRP: dos articulaciones revolutas y una prismática (3 DoF). La simulación está pausada para mantener la postura inicial.*
+
+![UR5e de 6 DoF en Gazebo, sobre la mesa y con la simulación pausada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/1-Introduccion/ur5e-6dof-gazebo.png)
+
+*Figura 1.1.b. UR5e: seis articulaciones revolutas (6 DoF). La simulación está pausada para mantener la postura inicial.*
+
+![Kinova Gen3 de 7 DoF en Gazebo, sobre la mesa y con la simulación pausada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/1-Introduccion/kinova-gen3-7dof-gazebo.png)
+
+*Figura 1.1.c. Kinova Gen3: siete articulaciones revolutas (7 DoF). La simulación está pausada para mantener la postura inicial.*
 
 > [!NOTE]
 > El modelo de enlace rígido es una idealización. No representa automáticamente holgura, elasticidad, flexión, backlash ni dinámica de motores.
@@ -212,10 +224,6 @@ Un manipulador se modela como enlaces unidos por articulaciones. La configuraci�
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, cap. 2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Configuración, grados de libertad, tarea y espacio de trabajo. |
-
-#### 🔧 Recursos prácticos pendientes
-
-- **TODO — Tres figuras capturadas en Gazebo:** mostrar por separado, desde un encuadre comparable y sobre el mundo `empty` con la mesa, el SCARA RRP (3 DoF), el UR5e (6 DoF) y el Kinova Gen3 (7 DoF). Cada pie identificará el robot, su número de DoF y el tipo de articulaciones; los sistemas de referencia se reservarán para las figuras de MCD y MCI.
 
 ### <a id="s1-2"></a>1.2. Configuración, estado y límites
 
