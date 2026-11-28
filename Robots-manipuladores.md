@@ -416,7 +416,8 @@ $$
 {}^BT_E^{DH1}(q)=R_x(\pi)A_1^{DH1}(q_1)A_2^{DH1}(q_2)\cdots A_7^{DH1}(q_7).
 $$
 
-**gen3**Se definen $c_i=\cos(q_i)$ y $s_i=\sin(q_i)$. La matriz completa queda:
+
+Se definen $c_i=\cos(q_i)$ y $s_i=\sin(q_i)$. La matriz completa queda:
 
 $$
 {}^BT_E^{DH1}(q)=\begin{bmatrix}
