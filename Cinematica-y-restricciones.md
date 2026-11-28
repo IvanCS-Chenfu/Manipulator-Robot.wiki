@@ -369,16 +369,84 @@ Matriz $6\times6$; columnas en el orden articular indicado.
 
 ##### Kinova Gen3 — Jacobiano simbólico completo
 
-Matriz $6\times7$; columnas en el orden articular indicado.
+El Jacobiano es una matriz $6\times7$. Para que cada expresión tenga más espacio y pueda leerse con claridad, se muestra en siete tablas, una por columna articular, en orden de $q_1$ a $q_7$.
 
-| Componente | q₁ | q₂ | q₃ | q₄ | q₅ | q₆ | q₇ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| vₓ | <img alt="Entrada vₓ, articulación q₁" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q1.svg" width="1250"> | <img alt="Entrada vₓ, articulación q₂" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q2.svg" width="710"> | <img alt="Entrada vₓ, articulación q₃" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q3.svg" width="1402"> | <img alt="Entrada vₓ, articulación q₄" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q4.svg" width="1480"> | <img alt="Entrada vₓ, articulación q₅" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q5.svg" width="829"> | <img alt="Entrada vₓ, articulación q₆" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q6.svg" width="1752"> | <img alt="Entrada vₓ, articulación q₇" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q7.svg" width="15"> |
-| vᵧ | <img alt="Entrada vᵧ, articulación q₁" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q1.svg" width="1251"> | <img alt="Entrada vᵧ, articulación q₂" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q2.svg" width="723"> | <img alt="Entrada vᵧ, articulación q₃" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q3.svg" width="1404"> | <img alt="Entrada vᵧ, articulación q₄" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q4.svg" width="1492"> | <img alt="Entrada vᵧ, articulación q₅" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q5.svg" width="829"> | <img alt="Entrada vᵧ, articulación q₆" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q6.svg" width="1765"> | <img alt="Entrada vᵧ, articulación q₇" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q7.svg" width="15"> |
-| v_z | <img alt="Entrada v_z, articulación q₁" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q1.svg" width="15"> | <img alt="Entrada v_z, articulación q₂" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q2.svg" width="696"> | <img alt="Entrada v_z, articulación q₃" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q3.svg" width="371"> | <img alt="Entrada v_z, articulación q₄" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q4.svg" width="797"> | <img alt="Entrada v_z, articulación q₅" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q5.svg" width="331"> | <img alt="Entrada v_z, articulación q₆" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q6.svg" width="818"> | <img alt="Entrada v_z, articulación q₇" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q7.svg" width="15"> |
-| ωₓ | <img alt="Entrada ωₓ, articulación q₁" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q1.svg" width="15"> | <img alt="Entrada ωₓ, articulación q₂" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q2.svg" width="20"> | <img alt="Entrada ωₓ, articulación q₃" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q3.svg" width="50"> | <img alt="Entrada ωₓ, articulación q₄" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q4.svg" width="105"> | <img alt="Entrada ωₓ, articulación q₅" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q5.svg" width="218"> | <img alt="Entrada ωₓ, articulación q₆" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q6.svg" width="406"> | <img alt="Entrada ωₓ, articulación q₇" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q7.svg" width="769"> |
-| ωᵧ | <img alt="Entrada ωᵧ, articulación q₁" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q1.svg" width="15"> | <img alt="Entrada ωᵧ, articulación q₂" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q2.svg" width="21"> | <img alt="Entrada ωᵧ, articulación q₃" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q3.svg" width="36"> | <img alt="Entrada ωᵧ, articulación q₄" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q4.svg" width="105"> | <img alt="Entrada ωᵧ, articulación q₅" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q5.svg" width="204"> | <img alt="Entrada ωᵧ, articulación q₆" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q6.svg" width="406"> | <img alt="Entrada ωᵧ, articulación q₇" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q7.svg" width="754"> |
-| ω_z | <img alt="Entrada ω_z, articulación q₁" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q1.svg" width="28"> | <img alt="Entrada ω_z, articulación q₂" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q2.svg" width="15"> | <img alt="Entrada ω_z, articulación q₃" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q3.svg" width="34"> | <img alt="Entrada ω_z, articulación q₄" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q4.svg" width="50"> | <img alt="Entrada ω_z, articulación q₅" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q5.svg" width="118"> | <img alt="Entrada ω_z, articulación q₆" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q6.svg" width="218"> | <img alt="Entrada ω_z, articulación q₇" src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q7.svg" width="419"> |
+**Columna q₁**
+
+| Componente | Valor |
+|---|---|
+| vₓ | ![Entrada vₓ, articulación q₁](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q1.svg) |
+| vᵧ | ![Entrada vᵧ, articulación q₁](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q1.svg) |
+| v_z | ![Entrada v_z, articulación q₁](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q1.svg) |
+| ωₓ | ![Entrada ωₓ, articulación q₁](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q1.svg) |
+| ωᵧ | ![Entrada ωᵧ, articulación q₁](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q1.svg) |
+| ω_z | ![Entrada ω_z, articulación q₁](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q1.svg) |
+
+**Columna q₂**
+
+| Componente | Valor |
+|---|---|
+| vₓ | ![Entrada vₓ, articulación q₂](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q2.svg) |
+| vᵧ | ![Entrada vᵧ, articulación q₂](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q2.svg) |
+| v_z | ![Entrada v_z, articulación q₂](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q2.svg) |
+| ωₓ | ![Entrada ωₓ, articulación q₂](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q2.svg) |
+| ωᵧ | ![Entrada ωᵧ, articulación q₂](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q2.svg) |
+| ω_z | ![Entrada ω_z, articulación q₂](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q2.svg) |
+
+**Columna q₃**
+
+| Componente | Valor |
+|---|---|
+| vₓ | ![Entrada vₓ, articulación q₃](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q3.svg) |
+| vᵧ | ![Entrada vᵧ, articulación q₃](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q3.svg) |
+| v_z | ![Entrada v_z, articulación q₃](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q3.svg) |
+| ωₓ | ![Entrada ωₓ, articulación q₃](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q3.svg) |
+| ωᵧ | ![Entrada ωᵧ, articulación q₃](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q3.svg) |
+| ω_z | ![Entrada ω_z, articulación q₃](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q3.svg) |
+
+**Columna q₄**
+
+| Componente | Valor |
+|---|---|
+| vₓ | ![Entrada vₓ, articulación q₄](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q4.svg) |
+| vᵧ | ![Entrada vᵧ, articulación q₄](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q4.svg) |
+| v_z | ![Entrada v_z, articulación q₄](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q4.svg) |
+| ωₓ | ![Entrada ωₓ, articulación q₄](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q4.svg) |
+| ωᵧ | ![Entrada ωᵧ, articulación q₄](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q4.svg) |
+| ω_z | ![Entrada ω_z, articulación q₄](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q4.svg) |
+
+**Columna q₅**
+
+| Componente | Valor |
+|---|---|
+| vₓ | ![Entrada vₓ, articulación q₅](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q5.svg) |
+| vᵧ | ![Entrada vᵧ, articulación q₅](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q5.svg) |
+| v_z | ![Entrada v_z, articulación q₅](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q5.svg) |
+| ωₓ | ![Entrada ωₓ, articulación q₅](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q5.svg) |
+| ωᵧ | ![Entrada ωᵧ, articulación q₅](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q5.svg) |
+| ω_z | ![Entrada ω_z, articulación q₅](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q5.svg) |
+
+**Columna q₆**
+
+| Componente | Valor |
+|---|---|
+| vₓ | ![Entrada vₓ, articulación q₆](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q6.svg) |
+| vᵧ | ![Entrada vᵧ, articulación q₆](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q6.svg) |
+| v_z | ![Entrada v_z, articulación q₆](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q6.svg) |
+| ωₓ | ![Entrada ωₓ, articulación q₆](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q6.svg) |
+| ωᵧ | ![Entrada ωᵧ, articulación q₆](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q6.svg) |
+| ω_z | ![Entrada ω_z, articulación q₆](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q6.svg) |
+
+**Columna q₇**
+
+| Componente | Valor |
+|---|---|
+| vₓ | ![Entrada vₓ, articulación q₇](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vx-q7.svg) |
+| vᵧ | ![Entrada vᵧ, articulación q₇](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vy-q7.svg) |
+| v_z | ![Entrada v_z, articulación q₇](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-vz-q7.svg) |
+| ωₓ | ![Entrada ωₓ, articulación q₇](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wx-q7.svg) |
+| ωᵧ | ![Entrada ωᵧ, articulación q₇](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wy-q7.svg) |
+| ω_z | ![Entrada ω_z, articulación q₇](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/4-Jacobiano/gen3-wz-q7.svg) |
 
 #### Interpretación y estática
 
