@@ -337,40 +337,50 @@ Los nueve archivos simbólicos mantienen $q$ como variable. Para cada robot, los
 
 #### Matrices Jacobianas simbólicas comunes
 
-Los métodos simbólicos de diferenciación, geometría y propagación producen el mismo Jacobiano geométrico para cada brazo. Para evitar una expansión trigonométrica enorme, se escribe la matriz completa por columnas. Para el joint $i$, sean $a_{i}(q)$ el eje unitario y $o_{i}(q)$ un punto del eje, ambos expresados en la base y obtenidos de la transformación DH1 acumulada antes del joint; sea $p_{E}(q)$ la posición final que da el MCD. Definimos
+Los métodos simbólicos de diferenciación, geometría y propagación producen el mismo Jacobiano geométrico para cada brazo. Las tablas siguientes muestran la matriz completa con el mismo formato por componentes que las matrices del MCD.
 
-$$
-C_{i}(q)=\begin{bmatrix}a_{i}(q)\times(p_{E}(q)-o_{i}(q))\\a_{i}(q)\end{bmatrix}
-$$
-
-para una revoluta. Para una prismática, $C_{i}(q)=[a_{i}(q);0_{3}]$; el SCARA usa $-a_{3}(q)$ en la parte lineal porque $s_{3}$ aumenta hacia abajo y el eje DH elegido apunta hacia arriba. Las expresiones dependen de $q$: los ejes, los puntos y la posición del efector salen de las matrices DH1 de 2.1. Las columnas de abajo son, por tanto, la matriz simbólica completa sin expandir cada seno y coseno en decenas de términos.
+Para escribir sus entradas de forma legible, $z_i(q)=[z_{ix},z_{iy},z_{iz}]^T$ es el eje unitario de la articulación $i$, expresado en la base, y $r_i(q)=p_E(q)-o_i(q)$ es el vector desde un punto de ese eje hasta el efector. Para el joint $i$, se toma la matriz acumulada $T_{0,i-1}(q)$ antes de aplicar su transformación DH1: su tercera columna de rotación da $z_i(q)$ y su columna de posición da $o_i(q)$. La columna de posición de la matriz final da $p_E(q)$. Así, $z_i$ y $r_i$ se calculan directamente con las matrices del MCD; son abreviaturas simbólicas dependientes de $q$, no valores numéricos. Así, una columna revoluta tiene componentes lineales $z_i\times r_i$ y componentes angulares $z_i$; la columna prismática del SCARA es $-z_3$ en la parte lineal y cero en la angular.
 
 ##### SCARA RRP — matriz común de los métodos simbólicos
 
-Columnas en el orden $q_{1},q_{2},s_{3}$; filas en el orden $[v_{x},v_{y},v_{z},\omega_{x},\omega_{y},\omega_{z}]^T$:
+Columnas en el orden articular indicado; filas en el orden $[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]^T$; matriz $6\times3$.
 
-$$
-J_{S}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)\end{bmatrix}(6\times3),
-\qquad C_{3}(q)=\begin{bmatrix}-a_{3}(q)\\0_{3}\end{bmatrix}.
-$$
+| Componente | $q_1$ | $q_2$ | $s_3$ |
+|---|---:|---:|---:|
+| $v_{x}$ | $z_{1y} r_{1z}-z_{1z} r_{1y}$ | $z_{2y} r_{2z}-z_{2z} r_{2y}$ | $-z_{3x}$ |
+| $v_{y}$ | $z_{1z} r_{1x}-z_{1x} r_{1z}$ | $z_{2z} r_{2x}-z_{2x} r_{2z}$ | $-z_{3y}$ |
+| $v_{z}$ | $z_{1x} r_{1y}-z_{1y} r_{1x}$ | $z_{2x} r_{2y}-z_{2y} r_{2x}$ | $-z_{3z}$ |
+| $\omega_{x}$ | $z_{1x}$ | $z_{2x}$ | $0$ |
+| $\omega_{y}$ | $z_{1y}$ | $z_{2y}$ | $0$ |
+| $\omega_{z}$ | $z_{1z}$ | $z_{2z}$ | $0$ |
 
 ##### UR5e — matriz común de los métodos simbólicos
 
-Columnas en el orden $q_{1},\ldots,q_{6}$; los seis joints son revolutos:
+Columnas en el orden articular indicado; filas en el orden $[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]^T$; matriz $6\times6$.
 
-$$
-J_{U}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)\end{bmatrix}(6\times6).
-$$
+| Componente | $q_1$ | $q_2$ | $q_3$ | $q_4$ | $q_5$ | $q_6$ |
+|---|---:|---:|---:|---:|---:|---:|
+| $v_{x}$ | $z_{1y} r_{1z}-z_{1z} r_{1y}$ | $z_{2y} r_{2z}-z_{2z} r_{2y}$ | $z_{3y} r_{3z}-z_{3z} r_{3y}$ | $z_{4y} r_{4z}-z_{4z} r_{4y}$ | $z_{5y} r_{5z}-z_{5z} r_{5y}$ | $z_{6y} r_{6z}-z_{6z} r_{6y}$ |
+| $v_{y}$ | $z_{1z} r_{1x}-z_{1x} r_{1z}$ | $z_{2z} r_{2x}-z_{2x} r_{2z}$ | $z_{3z} r_{3x}-z_{3x} r_{3z}$ | $z_{4z} r_{4x}-z_{4x} r_{4z}$ | $z_{5z} r_{5x}-z_{5x} r_{5z}$ | $z_{6z} r_{6x}-z_{6x} r_{6z}$ |
+| $v_{z}$ | $z_{1x} r_{1y}-z_{1y} r_{1x}$ | $z_{2x} r_{2y}-z_{2y} r_{2x}$ | $z_{3x} r_{3y}-z_{3y} r_{3x}$ | $z_{4x} r_{4y}-z_{4y} r_{4x}$ | $z_{5x} r_{5y}-z_{5y} r_{5x}$ | $z_{6x} r_{6y}-z_{6y} r_{6x}$ |
+| $\omega_{x}$ | $z_{1x}$ | $z_{2x}$ | $z_{3x}$ | $z_{4x}$ | $z_{5x}$ | $z_{6x}$ |
+| $\omega_{y}$ | $z_{1y}$ | $z_{2y}$ | $z_{3y}$ | $z_{4y}$ | $z_{5y}$ | $z_{6y}$ |
+| $\omega_{z}$ | $z_{1z}$ | $z_{2z}$ | $z_{3z}$ | $z_{4z}$ | $z_{5z}$ | $z_{6z}$ |
 
 ##### Kinova Gen3 — matriz común de los métodos simbólicos
 
-Columnas en el orden $q_{1},\ldots,q_{7}$; los siete joints son revolutos:
+Columnas en el orden articular indicado; filas en el orden $[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]^T$; matriz $6\times7$.
 
-$$
-J_{K}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)&C_{7}(q)\end{bmatrix}(6\times7).
-$$
+| Componente | $q_1$ | $q_2$ | $q_3$ | $q_4$ | $q_5$ | $q_6$ | $q_7$ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| $v_{x}$ | $z_{1y} r_{1z}-z_{1z} r_{1y}$ | $z_{2y} r_{2z}-z_{2z} r_{2y}$ | $z_{3y} r_{3z}-z_{3z} r_{3y}$ | $z_{4y} r_{4z}-z_{4z} r_{4y}$ | $z_{5y} r_{5z}-z_{5z} r_{5y}$ | $z_{6y} r_{6z}-z_{6z} r_{6y}$ | $z_{7y} r_{7z}-z_{7z} r_{7y}$ |
+| $v_{y}$ | $z_{1z} r_{1x}-z_{1x} r_{1z}$ | $z_{2z} r_{2x}-z_{2x} r_{2z}$ | $z_{3z} r_{3x}-z_{3x} r_{3z}$ | $z_{4z} r_{4x}-z_{4x} r_{4z}$ | $z_{5z} r_{5x}-z_{5x} r_{5z}$ | $z_{6z} r_{6x}-z_{6x} r_{6z}$ | $z_{7z} r_{7x}-z_{7x} r_{7z}$ |
+| $v_{z}$ | $z_{1x} r_{1y}-z_{1y} r_{1x}$ | $z_{2x} r_{2y}-z_{2y} r_{2x}$ | $z_{3x} r_{3y}-z_{3y} r_{3x}$ | $z_{4x} r_{4y}-z_{4y} r_{4x}$ | $z_{5x} r_{5y}-z_{5y} r_{5x}$ | $z_{6x} r_{6y}-z_{6y} r_{6x}$ | $z_{7x} r_{7y}-z_{7y} r_{7x}$ |
+| $\omega_{x}$ | $z_{1x}$ | $z_{2x}$ | $z_{3x}$ | $z_{4x}$ | $z_{5x}$ | $z_{6x}$ | $z_{7x}$ |
+| $\omega_{y}$ | $z_{1y}$ | $z_{2y}$ | $z_{3y}$ | $z_{4y}$ | $z_{5y}$ | $z_{6y}$ | $z_{7y}$ |
+| $\omega_{z}$ | $z_{1z}$ | $z_{2z}$ | $z_{3z}$ | $z_{4z}$ | $z_{5z}$ | $z_{6z}$ | $z_{7z}$ |
 
-La diferenciación directa también da estas columnas: deriva la posición para obtener la velocidad lineal y convierte la derivada de la rotación en velocidad angular física. Si se derivan coordenadas roll-pitch-yaw sin esa conversión, se obtiene un Jacobiano analítico distinto, dependiente de la parametrización. Las diferencias finitas de 4.2 aproximan numéricamente la misma matriz geométrica.
+La forma por componentes conserva la dependencia articular y evita expandir productos trigonométricos repetidos. La diferenciación directa da las mismas entradas al derivar la posición y convertir la derivada de la rotación en velocidad angular física. Si se derivan coordenadas roll-pitch-yaw sin esa conversión, se obtiene un Jacobiano analítico distinto, dependiente de la parametrización. Las diferencias finitas de 4.2 aproximan numéricamente estas matrices.
 
 #### Interpretación y estática
 
