@@ -250,38 +250,47 @@ $$
 El subíndice $A$ indica el Jacobiano analítico. Como ejemplo común para los otros métodos, consideremos un brazo plano 2R con longitudes $l_1,l_2$ y ángulos $q_1,q_2$. Su efector tiene
 
 $$
-\begin{aligned}
-x &= l_1\cos q_1+l_2\cos(q_1+q_2),\\
-y &= l_1\sin q_1+l_2\sin(q_1+q_2),\\
-\phi &= q_1+q_2.
-\end{aligned}
+x = l_1\cos q_1+l_2\cos(q_1+q_2),
+$$
+
+$$
+y = l_1\sin q_1+l_2\sin(q_1+q_2),
+$$
+
+$$
+\phi = q_1+q_2.
 $$
 
 Al derivar $f(q)=[x,y,\phi]^T$ respecto a $q=[q_1,q_2]^T$ se obtiene
 
 $$
-J_A(q)=
-\begin{bmatrix}
--l_1\sin q_1-l_2\sin(q_1+q_2) & -l_2\sin(q_1+q_2)\\
-l_1\cos q_1+l_2\cos(q_1+q_2) & l_2\cos(q_1+q_2)\\
-1 & 1
-\end{bmatrix}.
+J_A^{(x)}(q)=\bigl[-l_1\sin q_1-l_2\sin(q_1+q_2),\;-l_2\sin(q_1+q_2)\bigr]
 $$
 
-Sus filas corresponden a $\dot x,\dot y,\dot\phi$, y sus columnas a $\dot q_1,\dot q_2$. Esta derivación es directa cuando la cinemática está escrita en coordenadas sencillas; en robots espaciales, la parametrización de la orientación requiere cuidado.
+$$
+J_A^{(y)}(q)=\bigl[l_1\cos q_1+l_2\cos(q_1+q_2),\;l_2\cos(q_1+q_2)\bigr]
+$$
+
+$$
+J_A^{(\phi)}(q)=[1,\;1].
+$$
+
+Estas tres expresiones son, respectivamente, las filas de $J_A(q)$ asociadas a $\dot x,\dot y,\dot\phi$; sus columnas corresponden a $\dot q_1,\dot q_2$. Esta derivación es directa cuando la cinemática está escrita en coordenadas sencillas; en robots espaciales, la parametrización de la orientación requiere cuidado.
 
 #### Construcción geométrica desde los ejes articulares
 
 El método geométrico obtiene la contribución instantánea de cada articulación usando su eje y su posición. Para construir una columna, expresa todos los ejes y puntos en el mismo marco. Si $z_i$ es el eje unitario de la articulación $i$, $o_i$ un punto de ese eje y $p_E$ la posición del efector, para una revoluta:
 
 $$
-J_{G,i}=\begin{bmatrix}z_i\times(p_E-o_i)\\z_i\end{bmatrix}.
+J_{G,i}=\bigl(z_i\times(p_E-o_i),\;z_i\bigr).
 $$
+
+La notación entre paréntesis agrupa primero las tres componentes lineales y después las tres angulares, siguiendo la convención $V=[v^T,\omega^T]^T$.
 
 Para una prismática:
 
 $$
-J_{G,i}=\begin{bmatrix}z_i\\0\end{bmatrix}.
+J_{G,i}=\bigl(z_i,\;0_3\bigr).
 $$
 
 Una revoluta produce velocidad angular $z_i\dot q_i$; el punto del efector se mueve tangente a su trayectoria, con velocidad $z_i\times(p_E-o_i)\dot q_i$. Una prismática traslada el eslabón a lo largo del eje, por lo que aporta velocidad lineal $z_i\dot q_i$ y ninguna velocidad angular. Una articulación fija no aporta columna móvil.
@@ -289,8 +298,9 @@ Una revoluta produce velocidad angular $z_i\dot q_i$; el punto del efector se mu
 En el brazo 2R plano, los dos ejes son paralelos al eje $z$. Si $o_1$ es el primer joint y $o_2$ el codo, sus columnas en las coordenadas planas $[v_x,v_y,\omega_z]^T$ son
 
 $$
-J_{G,1}=\begin{bmatrix}-y\\x\\1\end{bmatrix},\qquad
-J_{G,2}=\begin{bmatrix}-l_2\sin(q_1+q_2)\\l_2\cos(q_1+q_2)\\1\end{bmatrix}.
+J_{G,1}=[-y,\;x,\;1]^T,
+\qquad
+J_{G,2}=[-l_2\sin(q_1+q_2),\;l_2\cos(q_1+q_2),\;1]^T.
 $$
 
 Al ponerlas como columnas se recupera la matriz del ejemplo por diferenciación. El ejemplo permite ver que cada columna responde a la pregunta «¿qué velocidad del efector produce una velocidad articular unitaria, dejando las demás en cero?».
