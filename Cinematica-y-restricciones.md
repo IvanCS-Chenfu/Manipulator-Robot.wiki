@@ -238,95 +238,102 @@ Si la tarea solo especifica posición, el Jacobiano de tarea puede tener tres fi
 
 En un problema plano donde la orientación se representa con un único ángulo, ambas descripciones coinciden en la componente angular. En 3D no se debe asumir que las tasas de roll, pitch y yaw son iguales a las componentes de $\omega$: la relación depende de la orientación. La elección del Jacobiano debe corresponder al error y la velocidad que usará la aplicación.
 
+Los ejemplos del resto de este apartado parten de las tablas y matrices DH1 de [2.1, MCD](Robots-manipuladores#s2-1). En ese apartado se muestra la transformación final completa de cada brazo; las tablas DH1 definen las transformaciones entre joints que componen el producto. Los programas conservan $q$ como variable y calculan $J_G(q)$ simbólicamente, sin fijar una postura numérica. Para mantener una comparación común, todas las matrices de estos ejemplos expresan el twist en la base, con las filas ordenadas como $[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]$.
+
 #### Diferenciación de la cinemática directa
 
-Si la tarea se escribe como una función de coordenadas $x=f(q)$, se deriva cada componente con respecto a cada articulación. La regla de la cadena da
+Si $T(q)$ es la transformación del MCD, se deriva su posición $p(q)$ respecto de cada variable articular. Esto da la parte lineal del Jacobiano. Para obtener la velocidad angular física desde la matriz de rotación $R(q)$, se forma la matriz antisimétrica que resulta de $\frac{\partial R}{\partial q_i}R^T$ y se extrae su vector axial:
 
 $$
-\dot x = \frac{\partial f}{\partial q}\dot q,
-\qquad J_A(q)=\frac{\partial f}{\partial q}.
+J_{v,i}=\frac{\partial p}{\partial q_i},
+\qquad
+\left[ J_{\omega,i}\right]_{\times}=\frac{\partial R}{\partial q_i}R^T.
 $$
 
-El subíndice $A$ indica el Jacobiano analítico. Como ejemplo común para los otros métodos, consideremos un brazo plano 2R con longitudes $l_1,l_2$ y ángulos $q_1,q_2$. Su efector tiene
+Esta vía aplica la regla de la cadena a las matrices del MCD y obtiene $J_G(q)$. En las expresiones de orientación la derivada no consiste en derivar una posición: hay que convertir la derivada de $R$ en velocidad angular. Si se eligen coordenadas roll-pitch-yaw, la derivada de esas coordenadas produce el Jacobiano analítico; para compararlo con el geométrico hay que aplicar la relación cinemática de la parametrización y evitar sus singularidades.
 
-$$
-x = l_1\cos q_1+l_2\cos(q_1+q_2),
-$$
+Los programas simbólicos calculan primero $J_v=\partial p/\partial q$. Para la orientación aprovechan la factorización DH1: al derivar la rotación de un joint, las rotaciones posteriores se cancelan al multiplicar por $R^T$. Así evitan expandir expresiones trigonométricas innecesarias sin sustituir valores articulares.
 
-$$
-y = l_1\sin q_1+l_2\sin(q_1+q_2),
-$$
+```python
+T, prefijos = cinematica_directa()
+p = T[:3, 3]
+Jv = p.jacobian(Q)
+for i, fila in enumerate(DH):
+    if fila[4] == "R":
+        R_pre = prefijos[i][:3, :3]
+        R_i = transformacion_dh(*fila, Q[i])[:3, :3]
+        S_local = R_i.diff(Q[i]) * R_i.T
+        S_base = R_pre * S_local * R_pre.T
+```
 
-$$
-\phi = q_1+q_2.
-$$
+Cada archivo de diferenciación imprime la matriz simbólica completa de su brazo. Las dimensiones muestran las variables de tarea y los grados de libertad:
 
-Al derivar $f(q)=[x,y,\phi]^T$ respecto a $q=[q_1,q_2]^T$ se obtiene
-
-$$
-J_A^{(x)}(q)=\bigl[-l_1\sin q_1-l_2\sin(q_1+q_2),\;-l_2\sin(q_1+q_2)\bigr]
-$$
-
-$$
-J_A^{(y)}(q)=\bigl[l_1\cos q_1+l_2\cos(q_1+q_2),\;l_2\cos(q_1+q_2)\bigr]
-$$
-
-$$
-J_A^{(\phi)}(q)=[1,\;1].
-$$
-
-Estas tres expresiones son, respectivamente, las filas de $J_A(q)$ asociadas a $\dot x,\dot y,\dot\phi$; sus columnas corresponden a $\dot q_1,\dot q_2$. Esta derivación es directa cuando la cinemática está escrita en coordenadas sencillas; en robots espaciales, la parametrización de la orientación requiere cuidado.
+| Brazo | Matriz obtenida | Código independiente |
+|---|---:|---|
+| SCARA RRP | $6\times3$, columnas $q_1,q_2,s_3$ | [Diferenciación del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/scara_diferenciacion_analitica.py) |
+| UR5e | $6\times6$, columnas $q_1,\ldots,q_6$ | [Diferenciación del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/ur5e_diferenciacion_analitica.py) |
+| Kinova Gen3 | $6\times7$, columnas $q_1,\ldots,q_7$ | [Diferenciación del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/gen3_diferenciacion_analitica.py) |
 
 #### Construcción geométrica desde los ejes articulares
 
-El método geométrico obtiene la contribución instantánea de cada articulación usando su eje y su posición. Para construir una columna, expresa todos los ejes y puntos en el mismo marco. Si $z_i$ es el eje unitario de la articulación $i$, $o_i$ un punto de ese eje y $p_E$ la posición del efector, para una revoluta:
+El método geométrico obtiene cada columna desde el eje de movimiento y su posición. Para DH1, antes de aplicar $A_i$, el eje del joint $i$ es el eje $z$ del marco anterior. Si $T_{0,i-1}$ es la transformación acumulada hasta ese marco, entonces $z_i$ y $o_i$ se extraen de su orientación y traslación. Para una revoluta, la columna es $z_i\times(p_E-o_i)$ en su bloque lineal y $z_i$ en el angular. Para una prismática, la columna lineal sigue al eje y el bloque angular es cero.
 
 $$
-J_{G,i}=\bigl(z_i\times(p_E-o_i),\;z_i\bigr).
-$$
-
-La notación entre paréntesis agrupa primero las tres componentes lineales y después las tres angulares, siguiendo la convención $V=[v^T,\omega^T]^T$.
-
-Para una prismática:
-
-$$
-J_{G,i}=\bigl(z_i,\;0_3\bigr).
-$$
-
-Una revoluta produce velocidad angular $z_i\dot q_i$; el punto del efector se mueve tangente a su trayectoria, con velocidad $z_i\times(p_E-o_i)\dot q_i$. Una prismática traslada el eslabón a lo largo del eje, por lo que aporta velocidad lineal $z_i\dot q_i$ y ninguna velocidad angular. Una articulación fija no aporta columna móvil.
-
-En el brazo 2R plano, los dos ejes son paralelos al eje $z$. Si $o_1$ es el primer joint y $o_2$ el codo, sus columnas en las coordenadas planas $[v_x,v_y,\omega_z]^T$ son
-
-$$
-J_{G,1}=[-y,\;x,\;1]^T,
+J_{G,i}^{R}=\bigl(z_i\times(p_E-o_i),\;z_i\bigr),
 \qquad
-J_{G,2}=[-l_2\sin(q_1+q_2),\;l_2\cos(q_1+q_2),\;1]^T.
+J_{G,i}^{P}=\bigl(\sigma_i z_i,\;0_3\bigr),
 $$
 
-Al ponerlas como columnas se recupera la matriz del ejemplo por diferenciación. El ejemplo permite ver que cada columna responde a la pregunta «¿qué velocidad del efector produce una velocidad articular unitaria, dejando las demás en cero?».
+donde $\sigma_i$ representa el sentido en que aumenta la coordenada articular. En el SCARA, $d_3=-s_3$, por lo que $\sigma_3=-1$: si $s_3$ crece hacia abajo, su velocidad apunta en sentido opuesto al eje $z_2$ elegido para DH1. Omitir ese signo invertiría la columna prismática.
+
+```python
+o_i, z_i = T[:3, 3], T[:3, 2]
+if tipo == "R":
+    columna = Matrix.vstack(z_i.cross(p_efector - o_i), z_i)
+else:
+    columna = Matrix.vstack(signo * z_i, zeros(3, 1))
+```
+
+La tabla resume el resultado generado por cada programa; el archivo imprime todos los términos de $J_G(q)$ para el brazo indicado, sin asignar valores a $q$.
+
+| Brazo | Matriz geométrica | Código independiente |
+|---|---:|---|
+| SCARA RRP | $6\times3$; la columna de $s_3$ tiene velocidad lineal $-z_2$ | [Método geométrico del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/scara_geometrico.py) |
+| UR5e | $6\times6$; seis columnas revolutas | [Método geométrico del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/ur5e_geometrico.py) |
+| Kinova Gen3 | $6\times7$; siete columnas revolutas | [Método geométrico del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/gen3_geometrico.py) |
+
+En el brazo plano 2R, las mismas columnas se reducen a $[-y,x,1]^T$ para el primer joint y $[-l_2\sin(q_1+q_2),l_2\cos(q_1+q_2),1]^T$ para el codo. Cada columna responde a «¿qué velocidad del efector produce una velocidad articular unitaria, dejando las demás en cero?».
 
 #### Derivación mediante propagación de velocidades
 
-La tercera forma sigue cómo viajan las velocidades desde la base a través de la cadena. Para una cadena serial con base fija, la velocidad angular de un eslabón incorpora las contribuciones de sus articulaciones revolutas; la velocidad lineal de un punto desplazado desde $o_i$ incluye el término de cuerpo rígido $\omega_i\times(p_E-o_i)$. Para cada articulación se calcula su contribución en el efector y luego se suman las contribuciones:
+La propagación sigue las velocidades desde los joints hasta el efector. Cada joint aporta un twist local: para una revoluta es una velocidad angular alrededor de $z_i$; para una prismática es una velocidad lineal. La matriz adjunta de la transformación hasta el joint lleva ese twist al marco base. Después se traslada la velocidad lineal desde el origen del joint hasta $p_E$:
 
 $$
-v_E=\sum_{i\in R}\bigl(z_i\times(p_E-o_i)\bigr)\dot q_i
-+\sum_{i\in P}z_i\dot q_i,
+\omega_E=\omega_i,
 \qquad
-\omega_E=\sum_{i\in R}z_i\dot q_i,
+v_E=v_i+\omega_i\times(p_E-o_i).
 $$
 
-donde $R$ y $P$ son los conjuntos de articulaciones revolutas y prismáticas móviles. Al separar los coeficientes de cada $\dot q_i$ aparecen las columnas geométricas de la sección anterior. Por eso «propagar velocidades» es una derivación o procedimiento de cálculo del Jacobiano geométrico, no un tercer tipo de matriz independiente.
+Se repite la operación con una velocidad unitaria por joint. Las contribuciones resultantes forman las columnas de $J_G$. La propagación y el método geométrico producen la misma matriz; difieren en cómo transportan y suman las velocidades a lo largo de la cadena, no en la magnitud física calculada.
 
-Para el 2R, la misma idea queda en
+```python
+Ad[:3, :3] = R_0i
+Ad[3:, :3] = skew(o_i) * R_0i
+Ad[3:, 3:] = R_0i
+omega, v_origen = (Ad * S_i)[:3, :], (Ad * S_i)[3:, :]
+v_efector = v_origen + omega.cross(p_efector)
+columna = Matrix.vstack(v_efector, omega)
+```
 
-$$
-v_E=\bigl(z\times(p_E-o_1)\bigr)\dot q_1+
-\bigl(z\times(p_E-o_2)\bigr)\dot q_2,
-\qquad \omega_{E,z}=\dot q_1+\dot q_2.
-$$
+La adjunta del ejemplo usa el orden interno $[\omega,v]$; antes de apilar columnas, el código lo reordena a la convención de salida $[v,\omega]$. Esta convención debe ser explícita porque otras fuentes colocan primero la velocidad angular o expresan el twist en el marco del efector.
 
-Este procedimiento se extiende a cadenas largas calculando en cada articulación el eje y el origen transformados al marco de cálculo. La formulación con ejes helicoidales y Jacobianos de espacio o cuerpo sistematiza ese transporte de velocidades; el resultado depende del marco elegido, no del movimiento físico descrito.
+| Brazo | Matriz propagada | Código independiente |
+|---|---:|---|
+| SCARA RRP | $6\times3$; considera el signo de $s_3$ | [Propagación del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/scara_propagacion_velocidades.py) |
+| UR5e | $6\times6$ | [Propagación del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/ur5e_propagacion_velocidades.py) |
+| Kinova Gen3 | $6\times7$ | [Propagación del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/gen3_propagacion_velocidades.py) |
+
+Los nueve archivos simbólicos mantienen $q$ como variable. Para cada robot, los métodos de diferenciación, geometría y propagación producen el mismo $J_G(q)$ y la misma convención; las matrices se imprimen completas al ejecutar cada archivo. El Gen3 da una matriz $6\times7$: puede haber movimientos articulares que no cambien instantáneamente la pose si la matriz tiene rango seis.
 
 #### Interpretación y estática
 
@@ -369,10 +376,10 @@ El Jacobiano puede derivarse diferenciando la cinemática directa o construirse 
 | [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/velocity-kinematics-and-statics/) | Derivación por diferenciación, Jacobiano geométrico y dualidad estática de fuerzas/pares. |
 | [Cinemática diferencial, UPC](https://sir.upc.edu/projects/kinematics_dynamics_control_practicals/differential_kinematics/index.html) | Construcción geométrica y relación entre Jacobiano analítico y geométrico. |
 | [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Convenciones local y global para Jacobianos espaciales. |
+| [SymPy: matrices y `Matrix.jacobian`](https://docs.sympy.org/latest/modules/matrices/matrices.html) | Diferenciación simbólica de una función vectorial para obtener su matriz Jacobiana. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código, paquete Jacobianos:** calcular las formas analítica y geométrica cuando la representación esté definida, evaluar $J\dot q$ y registrar marco, orden y dimensiones para los tres robots.
 - **TODO — Diagrama:** comparar en un brazo plano 2R la derivación por diferenciación, las columnas geométricas y la propagación de velocidades; añadir una articulación prismática para contrastar sus aportaciones.
 - **TODO — Vídeo:** mover joints a velocidades conocidas y comparar la velocidad observada del efector con la predicción del Jacobiano, mostrando qué marco y convención se usan.
 
@@ -412,6 +419,62 @@ $$
 
 En el marco del efector cambia el orden de la rotación relativa; debe coincidir con la convención del Jacobiano que se valida.
 
+#### Código de diferencias finitas para los tres brazos
+
+Una transición entre dos configuraciones generales solo mide el movimiento en una dirección articular y permite estimar $J\dot q$, pero no todas las columnas de $J$. Para formar la matriz completa, el programa parte de una configuración $q_0$ en $t_0$ y repite la medición: en cada ensayo crea un $q_1$ que cambia un solo joint. La columna se calcula dividiendo la variación de velocidad del efector por la velocidad de ese joint. Se mantiene así la interpretación temporal de la diferencia y se identifica qué articulación genera cada columna.
+
+En estos ejemplos se usa $t_0=0\,\mathrm{s}$, $t_1=0.1\,\mathrm{s}$ y un incremento de $0.001$ por articulación: radianes para las revolutas y metros para la prismática del SCARA. En cada ensayo $i$, $q_1^{(i)}=q_0+\Delta q_i e_i$: todas las coordenadas conservan el valor inicial salvo la del joint perturbado. Las configuraciones iniciales son distintas porque cada brazo tiene una geometría y un número de joints diferentes; los programas imprimen $q_0$, cada $q_1^{(i)}$ y las unidades. Para la parte angular se calcula el logaritmo de la rotación relativa $R_1R_0^T$, expresado en el marco base.
+
+```python
+dt = t1 - t0
+for i, delta_q in enumerate(incrementos):
+    q1 = q0.copy()
+    q1[i] += delta_q
+    p1, R1 = pose(q1)
+    qdot_i = delta_q / dt
+    J[:3, i] = ((p1 - p0) / dt) / qdot_i
+    J[3:, i] = (vector_rotacion(R1 @ R0.T) / dt) / qdot_i
+```
+
+Cada archivo ejecutable muestra su matriz numérica completa. Con las configuraciones y pasos indicados, los resultados redondeados son:
+
+**SCARA RRP — $q_0=[0.35,-0.60,0.08]^T$ rad/m; matriz $6\times3$.** La tercera columna corresponde a $s_3$ positivo hacia abajo.
+
+```text
+[[-0.024112  0.061730  0.000000]
+ [ 0.477059  0.242259  0.000000]
+ [ 0.000000  0.000000 -1.000000]
+ [ 0.000000  0.000000  0.000000]
+ [ 0.000000  0.000000  0.000000]
+ [ 1.000000  1.000000  0.000000]]
+```
+
+**UR5e — $q_0=[0.25,-1.15,1.00,-0.45,0.85,-0.20]^T$ rad; matriz $6\times6$.**
+
+```text
+[[ 0.361251 -0.393533 -0.017752  0.038848 -0.071057  0.000000]
+ [-0.608911 -0.100485 -0.004533  0.009919  0.059118  0.000000]
+ [ 0.000000 -0.679659 -0.505858 -0.118033  0.037095  0.000000]
+ [ 0.000000  0.247404  0.247404  0.247404 -0.547089 -0.437500]
+ [ 0.000000 -0.968912 -0.968912 -0.968912 -0.139695 -0.792871]
+ [ 1.000000  0.000000  0.000000  0.000000 -0.825336  0.424205]]
+```
+
+**Kinova Gen3 — $q_0=[0.20,-0.50,0.60,0.70,-0.40,0.50,0.30]^T$ rad; matriz $6\times7$.**
+
+```text
+[[-0.175850  0.766448 -0.218821  0.348509 -0.024311  0.137877  0.000000]
+ [ 0.120162 -0.155367 -0.264001 -0.246338 -0.071090 -0.009579  0.000000]
+ [ 0.000000  0.082342 -0.088507 -0.189830 -0.028216 -0.094451  0.000000]
+ [ 0.000000  0.198669  0.469869  0.649612 -0.025664  0.302439 -0.479330]
+ [ 0.000000  0.980067 -0.095247  0.710439  0.376353  0.885934  0.460239]
+ [-1.000000  0.000000 -0.877583  0.270704 -0.926121  0.351641 -0.747277]]
+```
+
+En cada robot, estas matrices aproximadas se comparan en el programa con la matriz geométrica evaluada en el mismo $q_0$. La mayor diferencia absoluta con el paso escogido es menor que $4\times10^{-4}$ en los tres casos. El error depende de la configuración, del tamaño del paso y de la precisión numérica; el resultado no sustituye la forma simbólica de los tres métodos de 4.1.
+
+Los programas independientes son [SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/4-diferencias-finitas/scara_diferencias_finitas.py), [UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/4-diferencias-finitas/ur5e_diferencias_finitas.py) y [Kinova Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/4-diferencias-finitas/gen3_diferencias_finitas.py). Cada uno imprime el Jacobiano completo y el estado usado para calcularlo.
+
 #### Elección del paso y lectura del error
 
 El paso $\varepsilon$ crea un compromiso. Si es grande, el cambio ya no representa bien el comportamiento local; si es demasiado pequeño, la resta de valores casi iguales amplifica el redondeo. La diferencia centrada suele ser más precisa para pasos adecuados, aunque requiere dos evaluaciones por columna. Si una articulación está en un límite y una de las perturbaciones no es admisible, se usa una diferencia unilateral o se elige otra configuración.
@@ -425,6 +488,8 @@ V_{\mathrm{FD}}(\varepsilon)=\frac{f(q+\varepsilon\dot q)-f(q)}{\varepsilon}.
 $$
 
 Se compara con $J_A(q)\dot q$.
+
+Esta comprobación en coordenadas de tarea corresponde al Jacobiano analítico $J_A$. En los programas de este apartado, que devuelven el Jacobiano geométrico, la diferencia lineal usa $p_1-p_0$ y la angular usa el vector de la rotación relativa; así se compara con $J_G(q)\dot q$ sin tratar los ángulos de Euler como si fueran $\omega$.
 
 En un robot con articulaciones revolutas y prismáticas, el paso de cada coordenada debe respetar sus unidades (radianes o metros); el mismo valor numérico no representa necesariamente una perturbación comparable.
 
@@ -457,10 +522,10 @@ La diferenciación numérica aproxima cada columna del Jacobiano mediante pertur
 | [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/velocity-kinematics-and-statics/) | Derivación e interpretación del Jacobiano de manipulador. |
 | [SciPy, `differentiate.derivative`](https://docs.scipy.org/doc/scipy/reference/generated/scipy.differentiate.derivative.html) | Diferencias finitas, variación del tamaño de paso, diferencias centrales y pérdida de precisión con pasos no resolubles. |
 | [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Salidas de Jacobianos para comparación independiente. |
+| [SymPy: `lambdify`](https://docs.sympy.org/latest/modules/utilities/lambdify.html) | Evaluación numérica con NumPy de la transformación simbólica del MCD. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código:** comparar las columnas analíticas/geométricas con diferencias finitas en varias configuraciones, calcular el error por parte lineal y angular y barrer varios tamaños de paso.
 - **TODO — Gráfica:** mostrar error de derivada frente al tamaño de perturbación para diferencias hacia delante y centradas, separando parte lineal y angular.
 - **TODO — Vídeo:** superponer la velocidad predicha y la observada en la simulación, destacando una configuración mal condicionada.
 
