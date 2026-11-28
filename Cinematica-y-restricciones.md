@@ -225,10 +225,10 @@ flowchart LR
 
 ### <a id="s4-1"></a>4.1. Tres formas de construir el Jacobiano
 
-El Jacobiano describe cómo cambia localmente la tarea del efector cuando cambian las articulaciones. Para una pose completa, adoptaremos el twist con velocidad lineal primero y angular después, $`V=[v^T,\omega^T]^T`$, expresado en el marco base. La convención puede variar entre libros y bibliotecas: antes de comparar matrices hay que igualar el marco, el orden de filas, las unidades y el punto cuya velocidad lineal se representa.
+El Jacobiano describe cómo cambia localmente la tarea del efector cuando cambian las articulaciones. Para una pose completa, adoptaremos el twist con velocidad lineal primero y angular después, $V=[v^T,\omega^T]^T$, expresado en el marco base. La convención puede variar entre libros y bibliotecas: antes de comparar matrices hay que igualar el marco, el orden de filas, las unidades y el punto cuya velocidad lineal se representa.
 
 $$
-V = J_G(q)\dot q.
+V = J_{G}(q)\dot q.
 $$
 
 Si la tarea solo especifica posición, el Jacobiano de tarea puede tener tres filas; para una pose rígida completa se usan tres componentes lineales y tres angulares. El número de columnas corresponde a las variables articulares independientes. Hay dos objetos relacionados que conviene distinguir:
@@ -236,23 +236,23 @@ Si la tarea solo especifica posición, el Jacobiano de tarea puede tener tres fi
 - El **Jacobiano analítico** transforma velocidades articulares en tasas de cambio de las coordenadas elegidas para representar la tarea, por ejemplo posición más ángulos de Euler.
 - El **Jacobiano geométrico** transforma velocidades articulares en velocidad lineal y velocidad angular físicas, reunidas en un twist.
 
-En un problema plano donde la orientación se representa con un único ángulo, ambas descripciones coinciden en la componente angular. En 3D no se debe asumir que las tasas de roll, pitch y yaw son iguales a las componentes de $`\omega`$: la relación depende de la orientación. La elección del Jacobiano debe corresponder al error y la velocidad que usará la aplicación.
+En un problema plano donde la orientación se representa con un único ángulo, ambas descripciones coinciden en la componente angular. En 3D no se debe asumir que las tasas de roll, pitch y yaw son iguales a las componentes de $\omega$: la relación depende de la orientación. La elección del Jacobiano debe corresponder al error y la velocidad que usará la aplicación.
 
-Los ejemplos del resto de este apartado parten de las tablas y matrices DH1 de [2.1, MCD](Robots-manipuladores#s2-1). En ese apartado se muestra la transformación final completa de cada brazo; las tablas DH1 definen las transformaciones entre joints que componen el producto. Los programas conservan $`q`$ como variable y calculan $`J_G(q)`$ simbólicamente, sin fijar una postura numérica. Para mantener una comparación común, todas las matrices de estos ejemplos expresan el twist en la base, con las filas ordenadas como $`[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]`$.
+Los ejemplos del resto de este apartado parten de las tablas y matrices DH1 de [2.1, MCD](Robots-manipuladores#s2-1). En ese apartado se muestra la transformación final completa de cada brazo; las tablas DH1 definen las transformaciones entre joints que componen el producto. Los programas conservan $q$ como variable y calculan $J_{G}(q)$ simbólicamente, sin fijar una postura numérica. Para mantener una comparación común, todas las matrices de estos ejemplos expresan el twist en la base, con las filas ordenadas como $[v_{x},v_{y},v_{z},\omega_{x},\omega_{y},\omega_{z}]$.
 
 #### Diferenciación de la cinemática directa
 
-Si $`T(q)`$ es la transformación del MCD, se deriva su posición $`p(q)`$ respecto de cada variable articular. Esto da la parte lineal del Jacobiano. Para obtener la velocidad angular física desde la matriz de rotación $`R(q)`$, se forma la matriz antisimétrica que resulta de $`\frac{\partial R}{\partial q_i}R^T`$ y se extrae su vector axial:
+Si $T(q)$ es la transformación del MCD, se deriva su posición $p(q)$ respecto de cada variable articular. Esto da la parte lineal del Jacobiano. Para obtener la velocidad angular física desde la matriz de rotación $R(q)$, se forma la matriz antisimétrica que resulta de $\frac{\partial R}{\partial q_{i}}R^T$ y se extrae su vector axial:
 
 $$
-J_{v,i}=\frac{\partial p}{\partial q_i},
+J_{v,i}=\frac{\partial p}{\partial q_{i}},
 \qquad
-\left[ J_{\omega,i}\right]_{\times}=\frac{\partial R}{\partial q_i}R^T.
+\left[ J_{\omega,i}\right]_{\times}=\frac{\partial R}{\partial q_{i}}R^T.
 $$
 
-Esta vía aplica la regla de la cadena a las matrices del MCD y obtiene $`J_G(q)`$. En las expresiones de orientación la derivada no consiste en derivar una posición: hay que convertir la derivada de $`R`$ en velocidad angular. Si se eligen coordenadas roll-pitch-yaw, la derivada de esas coordenadas produce el Jacobiano analítico; para compararlo con el geométrico hay que aplicar la relación cinemática de la parametrización y evitar sus singularidades.
+Esta vía aplica la regla de la cadena a las matrices del MCD y obtiene $J_{G}(q)$. En las expresiones de orientación la derivada no consiste en derivar una posición: hay que convertir la derivada de $R$ en velocidad angular. Si se eligen coordenadas roll-pitch-yaw, la derivada de esas coordenadas produce el Jacobiano analítico; para compararlo con el geométrico hay que aplicar la relación cinemática de la parametrización y evitar sus singularidades.
 
-Los programas simbólicos calculan primero $`J_v=\partial p/\partial q`$. Para la orientación aprovechan la factorización DH1: al derivar la rotación de un joint, las rotaciones posteriores se cancelan al multiplicar por $`R^T`$. Así evitan expandir expresiones trigonométricas innecesarias sin sustituir valores articulares.
+Los programas simbólicos calculan primero $J_{v}=\partial p/\partial q$. Para la orientación aprovechan la factorización DH1: al derivar la rotación de un joint, las rotaciones posteriores se cancelan al multiplicar por $R^T$. Así evitan expandir expresiones trigonométricas innecesarias sin sustituir valores articulares.
 
 ```python
 T, prefijos = cinematica_directa()
@@ -270,21 +270,21 @@ Cada archivo de diferenciación imprime la matriz simbólica completa de su braz
 
 | Brazo | Matriz obtenida | Código independiente |
 |---|---:|---|
-| SCARA RRP | $`6\times3`$, columnas $`q_1,q_2,s_3`$ | [Diferenciación del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/scara_diferenciacion_analitica.py) |
-| UR5e | $`6\times6`$, columnas $`q_1,\ldots,q_6`$ | [Diferenciación del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/ur5e_diferenciacion_analitica.py) |
-| Kinova Gen3 | $`6\times7`$, columnas $`q_1,\ldots,q_7`$ | [Diferenciación del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/gen3_diferenciacion_analitica.py) |
+| SCARA RRP | $6\times3$, columnas $q_{1},q_{2},s_{3}$ | [Diferenciación del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/scara_diferenciacion_analitica.py) |
+| UR5e | $6\times6$, columnas $q_{1},\ldots,q_{6}$ | [Diferenciación del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/ur5e_diferenciacion_analitica.py) |
+| Kinova Gen3 | $6\times7$, columnas $q_{1},\ldots,q_{7}$ | [Diferenciación del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/1-diferenciacion/gen3_diferenciacion_analitica.py) |
 
 #### Construcción geométrica desde los ejes articulares
 
-El método geométrico obtiene cada columna desde el eje de movimiento y su posición. Para DH1, antes de aplicar $`A_i`$, el eje del joint $`i`$ es el eje $`z`$ del marco anterior. Si $`T_{0,i-1}`$ es la transformación acumulada hasta ese marco, entonces $`z_i`$ y $`o_i`$ se extraen de su orientación y traslación. Para una revoluta, la columna es $`z_i\times(p_E-o_i)`$ en su bloque lineal y $`z_i`$ en el angular. Para una prismática, la columna lineal sigue al eje y el bloque angular es cero.
+El método geométrico obtiene cada columna desde el eje de movimiento y su posición. Para DH1, antes de aplicar $A_{i}$, el eje del joint $i$ es el eje $z$ del marco anterior. Si $T_{0,i-1}$ es la transformación acumulada hasta ese marco, entonces $z_{i}$ y $o_{i}$ se extraen de su orientación y traslación. Para una revoluta, la columna es $z_{i}\times(p_{E}-o_{i})$ en su bloque lineal y $z_{i}$ en el angular. Para una prismática, la columna lineal sigue al eje y el bloque angular es cero.
 
 $$
-J_{G,i}^{R}=\bigl(z_i\times(p_E-o_i),\;z_i\bigr),
+J_{G,i}^{R}=\bigl(z_{i}\times(p_{E}-o_{i}),\;z_{i}\bigr),
 \qquad
-J_{G,i}^{P}=\bigl(\sigma_i z_i,\;0_3\bigr),
+J_{G,i}^{P}=\bigl(\sigma_{i} z_{i},\;0_{3}\bigr),
 $$
 
-donde $`\sigma_i`$ representa el sentido en que aumenta la coordenada articular. En el SCARA, $`d_3=-s_3`$, por lo que $`\sigma_3=-1`$: si $`s_3`$ crece hacia abajo, su velocidad apunta en sentido opuesto al eje $`z_2`$ elegido para DH1. Omitir ese signo invertiría la columna prismática.
+donde $\sigma_{i}$ representa el sentido en que aumenta la coordenada articular. En el SCARA, $d_{3}=-s_{3}$, por lo que $\sigma_{3}=-1$: si $s_{3}$ crece hacia abajo, su velocidad apunta en sentido opuesto al eje $z_{2}$ elegido para DH1. Omitir ese signo invertiría la columna prismática.
 
 ```python
 o_i, z_i = T[:3, 3], T[:3, 2]
@@ -294,27 +294,27 @@ else:
     columna = Matrix.vstack(signo * z_i, zeros(3, 1))
 ```
 
-La tabla resume el resultado generado por cada programa; el archivo imprime todos los términos de $`J_G(q)`$ para el brazo indicado, sin asignar valores a $`q`$.
+La tabla resume el resultado generado por cada programa; el archivo imprime todos los términos de $J_{G}(q)$ para el brazo indicado, sin asignar valores a $q$.
 
 | Brazo | Matriz geométrica | Código independiente |
 |---|---:|---|
-| SCARA RRP | $`6\times3`$; la columna de $`s_3`$ tiene velocidad lineal $`-z_2`$ | [Método geométrico del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/scara_geometrico.py) |
-| UR5e | $`6\times6`$; seis columnas revolutas | [Método geométrico del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/ur5e_geometrico.py) |
-| Kinova Gen3 | $`6\times7`$; siete columnas revolutas | [Método geométrico del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/gen3_geometrico.py) |
+| SCARA RRP | $6\times3$; la columna de $s_{3}$ tiene velocidad lineal $-z_{2}$ | [Método geométrico del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/scara_geometrico.py) |
+| UR5e | $6\times6$; seis columnas revolutas | [Método geométrico del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/ur5e_geometrico.py) |
+| Kinova Gen3 | $6\times7$; siete columnas revolutas | [Método geométrico del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/2-geometrico/gen3_geometrico.py) |
 
-En el brazo plano 2R, las mismas columnas se reducen a $`[-y,x,1]^T`$ para el primer joint y $`[-l_2\sin(q_1+q_2),l_2\cos(q_1+q_2),1]^T`$ para el codo. Cada columna responde a «¿qué velocidad del efector produce una velocidad articular unitaria, dejando las demás en cero?».
+En el brazo plano 2R, las mismas columnas se reducen a $[-y,x,1]^T$ para el primer joint y $[-l_{2}\sin(q_{1}+q_{2}),l_{2}\cos(q_{1}+q_{2}),1]^T$ para el codo. Cada columna responde a «¿qué velocidad del efector produce una velocidad articular unitaria, dejando las demás en cero?».
 
 #### Derivación mediante propagación de velocidades
 
-La propagación sigue las velocidades desde los joints hasta el efector. Cada joint aporta un twist local: para una revoluta es una velocidad angular alrededor de $`z_i`$; para una prismática es una velocidad lineal. La matriz adjunta de la transformación hasta el joint lleva ese twist al marco base. Después se traslada la velocidad lineal desde el origen del joint hasta $`p_E`$:
+La propagación sigue las velocidades desde los joints hasta el efector. Cada joint aporta un twist local: para una revoluta es una velocidad angular alrededor de $z_{i}$; para una prismática es una velocidad lineal. La matriz adjunta de la transformación hasta el joint lleva ese twist al marco base. Después se traslada la velocidad lineal desde el origen del joint hasta $p_{E}$:
 
 $$
-\omega_E=\omega_i,
+\omega_{E}=\omega_{i},
 \qquad
-v_E=v_i+\omega_i\times(p_E-o_i).
+v_{E}=v_{i}+\omega_{i}\times(p_{E}-o_{i}).
 $$
 
-Se repite la operación con una velocidad unitaria por joint. Las contribuciones resultantes forman las columnas de $`J_G`$. La propagación y el método geométrico producen la misma matriz; difieren en cómo transportan y suman las velocidades a lo largo de la cadena, no en la magnitud física calculada.
+Se repite la operación con una velocidad unitaria por joint. Las contribuciones resultantes forman las columnas de $J_{G}$. La propagación y el método geométrico producen la misma matriz; difieren en cómo transportan y suman las velocidades a lo largo de la cadena, no en la magnitud física calculada.
 
 ```python
 Ad[:3, :3] = R_0i
@@ -325,84 +325,73 @@ v_efector = v_origen + omega.cross(p_efector)
 columna = Matrix.vstack(v_efector, omega)
 ```
 
-La adjunta del ejemplo usa el orden interno $`[\omega,v]`$; antes de apilar columnas, el código lo reordena a la convención de salida $`[v,\omega]`$. Esta convención debe ser explícita porque otras fuentes colocan primero la velocidad angular o expresan el twist en el marco del efector.
+La adjunta del ejemplo usa el orden interno $[\omega,v]$; antes de apilar columnas, el código lo reordena a la convención de salida $[v,\omega]$. Esta convención debe ser explícita porque otras fuentes colocan primero la velocidad angular o expresan el twist en el marco del efector.
 
 | Brazo | Matriz propagada | Código independiente |
 |---|---:|---|
-| SCARA RRP | $`6\times3`$; considera el signo de $`s_3`$ | [Propagación del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/scara_propagacion_velocidades.py) |
-| UR5e | $`6\times6`$ | [Propagación del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/ur5e_propagacion_velocidades.py) |
-| Kinova Gen3 | $`6\times7`$ | [Propagación del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/gen3_propagacion_velocidades.py) |
+| SCARA RRP | $6\times3$; considera el signo de $s_{3}$ | [Propagación del SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/scara_propagacion_velocidades.py) |
+| UR5e | $6\times6$ | [Propagación del UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/ur5e_propagacion_velocidades.py) |
+| Kinova Gen3 | $6\times7$ | [Propagación del Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/3-propagacion-velocidades/gen3_propagacion_velocidades.py) |
 
-Los nueve archivos simbólicos mantienen $`q`$ como variable. Para cada robot, los métodos de diferenciación, geometría y propagación producen el mismo $`J_G(q)`$ y la misma convención; las matrices se imprimen completas al ejecutar cada archivo. El Gen3 da una matriz $`6\times7`$: puede haber movimientos articulares que no cambien instantáneamente la pose si la matriz tiene rango seis.
+Los nueve archivos simbólicos mantienen $q$ como variable. Para cada robot, los métodos de diferenciación, geometría y propagación producen el mismo $J_{G}(q)$ y la misma convención; las matrices se imprimen completas al ejecutar cada archivo. El Gen3 da una matriz $6\times7$: puede haber movimientos articulares que no cambien instantáneamente la pose si la matriz tiene rango seis.
 
 #### Matrices Jacobianas simbólicas comunes
 
-Los tres procedimientos simbólicos anteriores —diferenciación de la cinemática directa, construcción geométrica y propagación de velocidades— producen las mismas matrices $`J_G(q)`$ para estos tres modelos. Los programas usan las mismas tablas DH1, el mismo punto de herramienta, el mismo marco base y el orden de twist $`[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]^T`$. Por eso basta con publicar una matriz por brazo. La diferenciación directa convierte $`\partial R/\partial q_i`$ en velocidad angular física; si se derivaran coordenadas roll-pitch-yaw sin esa conversión, se obtendría un Jacobiano analítico distinto, dependiente de la parametrización.
+Los métodos simbólicos de diferenciación, geometría y propagación producen el mismo Jacobiano geométrico para cada brazo. Para evitar una expansión trigonométrica enorme, se escribe la matriz completa por columnas. Para el joint $i$, sean $a_{i}(q)$ el eje unitario y $o_{i}(q)$ un punto del eje, ambos expresados en la base y obtenidos de la transformación DH1 acumulada antes del joint; sea $p_{E}(q)$ la posición final que da el MCD. Definimos
 
-Las entradas siguientes mantienen las variables articulares simbólicas. Se usan $`c_i=\cos(q_i)`$ y $`s_i=\sin(q_i)`$; para SCARA, $`s_3`$ es el desplazamiento prismático positivo hacia abajo.
+$$
+C_{i}(q)=\begin{bmatrix}a_{i}(q)\times(p_{E}(q)-o_{i}(q))\\a_{i}(q)\end{bmatrix}
+$$
+
+para una revoluta. Para una prismática, $C_{i}(q)=[a_{i}(q);0_{3}]$; el SCARA usa $-a_{3}(q)$ en la parte lineal porque $s_{3}$ aumenta hacia abajo y el eje DH elegido apunta hacia arriba. Las expresiones dependen de $q$: los ejes, los puntos y la posición del efector salen de las matrices DH1 de 2.1. Las columnas de abajo son, por tanto, la matriz simbólica completa sin expandir cada seno y coseno en decenas de términos.
 
 ##### SCARA RRP — matriz común de los métodos simbólicos
-Filas: velocidad lineal y luego angular, expresadas en la base. Las columnas siguen el orden articular DH1.
 
-Se usan $`c_i=\cos(q_i)`$ y $`s_i=\sin(q_i)`$.
+Columnas en el orden $q_{1},q_{2},s_{3}$; filas en el orden $[v_{x},v_{y},v_{z},\omega_{x},\omega_{y},\omega_{z}]^T$:
 
-| componente | $`q_1`$ | $`q_2`$ | $`s_3`$ |
-|---|---|---|---|
-| $`v_x`$ | $`- \frac{c_{1} s_{2} + c_{2} s_{1} + s_{1}}{4}`$ | $`- \frac{c_{1} s_{2} + c_{2} s_{1}}{4}`$ | $`0`$ |
-| $`v_y`$ | $`\frac{c_{1} c_{2} + c_{1} - s_{1} s_{2}}{4}`$ | $`\frac{c_{1} c_{2} - s_{1} s_{2}}{4}`$ | $`0`$ |
-| $`v_z`$ | $`0`$ | $`0`$ | $`-1`$ |
-| $`\omega_x`$ | $`0`$ | $`0`$ | $`0`$ |
-| $`\omega_y`$ | $`0`$ | $`0`$ | $`0`$ |
-| $`\omega_z`$ | $`1`$ | $`1`$ | $`0`$ |
+$$
+J_{\mathrm{SCARA}}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)\end{bmatrix}\in\mathbb{R}^{6\times3},
+\qquad C_{3}(q)=\begin{bmatrix}-a_{3}(q)\\0_{3}\end{bmatrix}.
+$$
 
 ##### UR5e — matriz común de los métodos simbólicos
-Filas: velocidad lineal y luego angular, expresadas en la base. Las columnas siguen el orden articular DH1.
 
-Se usan $`c_i=\cos(q_i)`$ y $`s_i=\sin(q_i)`$.
+Columnas en el orden $q_{1},\ldots,q_{6}$; los seis joints son revolutos:
 
-| componente | $`q_1`$ | $`q_2`$ | $`q_3`$ | $`q_4`$ | $`q_5`$ | $`q_6`$ |
-|---|---|---|---|---|---|---|
-| $`v_x`$ | $`\frac{996 c_{1} c_{5} + 1333 c_{1} + 996 c_{2} c_{3} c_{4} s_{1} s_{5} - 997 c_{2} c_{3} s_{1} s_{4} + 3922 c_{2} c_{3} s_{1} - 997 c_{2} c_{4} s_{1} s_{3} - 996 c_{2} s_{1} s_{3} s_{4} s_{5} + 4250 c_{2} s_{1} - 997 c_{3} c_{4} s_{1} s_{2} - 996 c_{3} s_{1} s_{2} s_{4} s_{5} - 996 c_{4} s_{1} s_{2} s_{3} s_{5} + 997 s_{1} s_{2} s_{3} s_{4} - 3922 s_{1} s_{2} s_{3}}{10000}`$ | $`\frac{c_{1} \cdot \left(997 c_{2} c_{3} c_{4} + 996 c_{2} c_{3} s_{4} s_{5} + 996 c_{2} c_{4} s_{3} s_{5} - 997 c_{2} s_{3} s_{4} + 3922 c_{2} s_{3} + 996 c_{3} c_{4} s_{2} s_{5} - 997 c_{3} s_{2} s_{4} + 3922 c_{3} s_{2} - 997 c_{4} s_{2} s_{3} - 996 s_{2} s_{3} s_{4} s_{5} + 4250 s_{2}\right)}{10000}`$ | $`\frac{c_{1} \cdot \left(997 c_{2} c_{3} c_{4} + 996 c_{2} c_{3} s_{4} s_{5} + 996 c_{2} c_{4} s_{3} s_{5} - 997 c_{2} s_{3} s_{4} + 3922 c_{2} s_{3} + 996 c_{3} c_{4} s_{2} s_{5} - 997 c_{3} s_{2} s_{4} + 3922 c_{3} s_{2} - 997 c_{4} s_{2} s_{3} - 996 s_{2} s_{3} s_{4} s_{5}\right)}{10000}`$ | $`\frac{c_{1} \cdot \left(997 c_{2} c_{3} c_{4} + 996 c_{2} c_{3} s_{4} s_{5} + 996 c_{2} c_{4} s_{3} s_{5} - 997 c_{2} s_{3} s_{4} + 996 c_{3} c_{4} s_{2} s_{5} - 997 c_{3} s_{2} s_{4} - 997 c_{4} s_{2} s_{3} - 996 s_{2} s_{3} s_{4} s_{5}\right)}{10000}`$ | $`- \frac{249 \left(c_{1} c_{2} c_{3} c_{4} c_{5} - c_{1} c_{2} c_{5} s_{3} s_{4} - c_{1} c_{3} c_{5} s_{2} s_{4} - c_{1} c_{4} c_{5} s_{2} s_{3} + c_{2}^{2} c_{3}^{2} c_{4}^{2} s_{1} s_{5} + c_{2}^{2} c_{3}^{2} s_{1} s_{4}^{2} s_{5} + c_{2}^{2} c_{4}^{2} s_{1} s_{3}^{2} s_{5} + c_{2}^{2} s_{1} s_{3}^{2} s_{4}^{2} s_{5} + c_{3}^{2} c_{4}^{2} s_{1} s_{2}^{2} s_{5} + c_{3}^{2} s_{1} s_{2}^{2} s_{4}^{2} s_{5} + c_{4}^{2} s_{1} s_{2}^{2} s_{3}^{2} s_{5} + s_{1} s_{2}^{2} s_{3}^{2} s_{4}^{2} s_{5}\right)}{2500}`$ | $`0`$ |
-| $`v_y`$ | $`- \frac{996 c_{1} c_{2} c_{3} c_{4} s_{5} - 997 c_{1} c_{2} c_{3} s_{4} + 3922 c_{1} c_{2} c_{3} - 997 c_{1} c_{2} c_{4} s_{3} - 996 c_{1} c_{2} s_{3} s_{4} s_{5} + 4250 c_{1} c_{2} - 997 c_{1} c_{3} c_{4} s_{2} - 996 c_{1} c_{3} s_{2} s_{4} s_{5} - 996 c_{1} c_{4} s_{2} s_{3} s_{5} + 997 c_{1} s_{2} s_{3} s_{4} - 3922 c_{1} s_{2} s_{3} - 996 c_{5} s_{1} - 1333 s_{1}}{10000}`$ | $`\frac{s_{1} \cdot \left(997 c_{2} c_{3} c_{4} + 996 c_{2} c_{3} s_{4} s_{5} + 996 c_{2} c_{4} s_{3} s_{5} - 997 c_{2} s_{3} s_{4} + 3922 c_{2} s_{3} + 996 c_{3} c_{4} s_{2} s_{5} - 997 c_{3} s_{2} s_{4} + 3922 c_{3} s_{2} - 997 c_{4} s_{2} s_{3} - 996 s_{2} s_{3} s_{4} s_{5} + 4250 s_{2}\right)}{10000}`$ | $`\frac{s_{1} \cdot \left(997 c_{2} c_{3} c_{4} + 996 c_{2} c_{3} s_{4} s_{5} + 996 c_{2} c_{4} s_{3} s_{5} - 997 c_{2} s_{3} s_{4} + 3922 c_{2} s_{3} + 996 c_{3} c_{4} s_{2} s_{5} - 997 c_{3} s_{2} s_{4} + 3922 c_{3} s_{2} - 997 c_{4} s_{2} s_{3} - 996 s_{2} s_{3} s_{4} s_{5}\right)}{10000}`$ | $`\frac{s_{1} \cdot \left(997 c_{2} c_{3} c_{4} + 996 c_{2} c_{3} s_{4} s_{5} + 996 c_{2} c_{4} s_{3} s_{5} - 997 c_{2} s_{3} s_{4} + 996 c_{3} c_{4} s_{2} s_{5} - 997 c_{3} s_{2} s_{4} - 997 c_{4} s_{2} s_{3} - 996 s_{2} s_{3} s_{4} s_{5}\right)}{10000}`$ | $`\frac{249 \left(c_{1} c_{2}^{2} c_{3}^{2} c_{4}^{2} s_{5} + c_{1} c_{2}^{2} c_{3}^{2} s_{4}^{2} s_{5} + c_{1} c_{2}^{2} c_{4}^{2} s_{3}^{2} s_{5} + c_{1} c_{2}^{2} s_{3}^{2} s_{4}^{2} s_{5} + c_{1} c_{3}^{2} c_{4}^{2} s_{2}^{2} s_{5} + c_{1} c_{3}^{2} s_{2}^{2} s_{4}^{2} s_{5} + c_{1} c_{4}^{2} s_{2}^{2} s_{3}^{2} s_{5} + c_{1} s_{2}^{2} s_{3}^{2} s_{4}^{2} s_{5} - c_{2} c_{3} c_{4} c_{5} s_{1} + c_{2} c_{5} s_{1} s_{3} s_{4} + c_{3} c_{5} s_{1} s_{2} s_{4} + c_{4} c_{5} s_{1} s_{2} s_{3}\right)}{2500}`$ | $`0`$ |
-| $`v_z`$ | $`0`$ | $`- \frac{\left(c_{1}^{2} + s_{1}^{2}\right) \left(996 c_{2} c_{3} c_{4} s_{5} - 997 c_{2} c_{3} s_{4} + 3922 c_{2} c_{3} - 997 c_{2} c_{4} s_{3} - 996 c_{2} s_{3} s_{4} s_{5} + 4250 c_{2} - 997 c_{3} c_{4} s_{2} - 996 c_{3} s_{2} s_{4} s_{5} - 996 c_{4} s_{2} s_{3} s_{5} + 997 s_{2} s_{3} s_{4} - 3922 s_{2} s_{3}\right)}{10000}`$ | $`- \frac{\left(c_{1}^{2} + s_{1}^{2}\right) \left(996 c_{2} c_{3} c_{4} s_{5} - 997 c_{2} c_{3} s_{4} + 3922 c_{2} c_{3} - 997 c_{2} c_{4} s_{3} - 996 c_{2} s_{3} s_{4} s_{5} - 997 c_{3} c_{4} s_{2} - 996 c_{3} s_{2} s_{4} s_{5} - 996 c_{4} s_{2} s_{3} s_{5} + 997 s_{2} s_{3} s_{4} - 3922 s_{2} s_{3}\right)}{10000}`$ | $`- \frac{\left(c_{1}^{2} + s_{1}^{2}\right) \left(996 c_{2} c_{3} c_{4} s_{5} - 997 c_{2} c_{3} s_{4} - 997 c_{2} c_{4} s_{3} - 996 c_{2} s_{3} s_{4} s_{5} - 997 c_{3} c_{4} s_{2} - 996 c_{3} s_{2} s_{4} s_{5} - 996 c_{4} s_{2} s_{3} s_{5} + 997 s_{2} s_{3} s_{4}\right)}{10000}`$ | $`- \frac{249 c_{5} \left(c_{1}^{2} + s_{1}^{2}\right) \left(c_{2} c_{3} s_{4} + c_{2} c_{4} s_{3} + c_{3} c_{4} s_{2} - s_{2} s_{3} s_{4}\right)}{2500}`$ | $`0`$ |
-| $`\omega_x`$ | $`0`$ | $`s_{1}`$ | $`s_{1}`$ | $`s_{1}`$ | $`c_{1} \left(c_{2} c_{3} s_{4} + c_{2} c_{4} s_{3} + c_{3} c_{4} s_{2} - s_{2} s_{3} s_{4}\right)`$ | $`- c_{1} c_{2} c_{3} c_{4} s_{5} + c_{1} c_{2} s_{3} s_{4} s_{5} + c_{1} c_{3} s_{2} s_{4} s_{5} + c_{1} c_{4} s_{2} s_{3} s_{5} + c_{5} s_{1}`$ |
-| $`\omega_y`$ | $`0`$ | $`- c_{1}`$ | $`- c_{1}`$ | $`- c_{1}`$ | $`s_{1} \left(c_{2} c_{3} s_{4} + c_{2} c_{4} s_{3} + c_{3} c_{4} s_{2} - s_{2} s_{3} s_{4}\right)`$ | $`- c_{1} c_{5} - c_{2} c_{3} c_{4} s_{1} s_{5} + c_{2} s_{1} s_{3} s_{4} s_{5} + c_{3} s_{1} s_{2} s_{4} s_{5} + c_{4} s_{1} s_{2} s_{3} s_{5}`$ |
-| $`\omega_z`$ | $`1`$ | $`0`$ | $`0`$ | $`0`$ | $`- c_{2} c_{3} c_{4} + c_{2} s_{3} s_{4} + c_{3} s_{2} s_{4} + c_{4} s_{2} s_{3}`$ | $`- s_{5} \left(c_{2} c_{3} s_{4} + c_{2} c_{4} s_{3} + c_{3} c_{4} s_{2} - s_{2} s_{3} s_{4}\right)`$ |
+$$
+J_{\mathrm{UR5e}}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)\end{bmatrix}\in\mathbb{R}^{6\times6}.
+$$
 
 ##### Kinova Gen3 — matriz común de los métodos simbólicos
-Filas: velocidad lineal y luego angular, expresadas en la base. Las columnas siguen el orden articular DH1.
 
-Se usan $`c_i=\cos(q_i)`$ y $`s_i=\sin(q_i)`$.
+Columnas en el orden $q_{1},\ldots,q_{7}$; los siete joints son revolutos:
 
-| componente | $`q_1`$ | $`q_2`$ | $`q_3`$ | $`q_4`$ | $`q_5`$ | $`q_6`$ | $`q_7`$ |
-|---|---|---|---|---|---|---|---|
-| $`v_x`$ | $`- \frac{1674 c_{1} c_{3} s_{5} s_{6} + 128 c_{1} c_{3} + 1674 c_{1} c_{4} c_{5} s_{3} s_{6} + 1674 c_{1} c_{6} s_{3} s_{4} + 3143 c_{1} s_{3} s_{4} + 118 c_{1} + 1674 c_{2} c_{3} c_{4} c_{5} s_{1} s_{6} + 1674 c_{2} c_{3} c_{6} s_{1} s_{4} + 3143 c_{2} c_{3} s_{1} s_{4} - 1674 c_{2} s_{1} s_{3} s_{5} s_{6} - 128 c_{2} s_{1} s_{3} + 1674 c_{4} c_{6} s_{1} s_{2} + 3143 c_{4} s_{1} s_{2} - 1674 c_{5} s_{1} s_{2} s_{4} s_{6} + 4208 s_{1} s_{2}}{10000}`$ | $`\frac{c_{1} \cdot \left(1674 c_{2} c_{4} c_{6} + 3143 c_{2} c_{4} - 1674 c_{2} c_{5} s_{4} s_{6} + 4208 c_{2} - 1674 c_{3} c_{4} c_{5} s_{2} s_{6} - 1674 c_{3} c_{6} s_{2} s_{4} - 3143 c_{3} s_{2} s_{4} + 1674 s_{2} s_{3} s_{5} s_{6} + 128 s_{2} s_{3}\right)}{10000}`$ | $`- \frac{1674 c_{1} c_{2} c_{3} s_{5} s_{6} + 128 c_{1} c_{2} c_{3} + 1674 c_{1} c_{2} c_{4} c_{5} s_{3} s_{6} + 1674 c_{1} c_{2} c_{6} s_{3} s_{4} + 3143 c_{1} c_{2} s_{3} s_{4} + 1674 c_{2}^{2} c_{3} c_{4} c_{5} s_{1} s_{6} + 1674 c_{2}^{2} c_{3} c_{6} s_{1} s_{4} + 3143 c_{2}^{2} c_{3} s_{1} s_{4} - 1674 c_{2}^{2} s_{1} s_{3} s_{5} s_{6} - 128 c_{2}^{2} s_{1} s_{3} + 1674 c_{3} c_{4} c_{5} s_{1} s_{2}^{2} s_{6} + 1674 c_{3} c_{6} s_{1} s_{2}^{2} s_{4} + 3143 c_{3} s_{1} s_{2}^{2} s_{4} - 1674 s_{1} s_{2}^{2} s_{3} s_{5} s_{6} - 128 s_{1} s_{2}^{2} s_{3}}{10000}`$ | $`\frac{1674 c_{1} c_{2} c_{3} c_{4} c_{6} + 3143 c_{1} c_{2} c_{3} c_{4} - 1674 c_{1} c_{2} c_{3} c_{5} s_{4} s_{6} - 1674 c_{1} c_{3}^{2} c_{4} c_{5} s_{2} s_{6} - 1674 c_{1} c_{3}^{2} c_{6} s_{2} s_{4} - 3143 c_{1} c_{3}^{2} s_{2} s_{4} - 1674 c_{1} c_{4} c_{5} s_{2} s_{3}^{2} s_{6} - 1674 c_{1} c_{6} s_{2} s_{3}^{2} s_{4} - 3143 c_{1} s_{2} s_{3}^{2} s_{4} - 1674 c_{2}^{2} c_{4} c_{6} s_{1} s_{3} - 3143 c_{2}^{2} c_{4} s_{1} s_{3} + 1674 c_{2}^{2} c_{5} s_{1} s_{3} s_{4} s_{6} - 1674 c_{4} c_{6} s_{1} s_{2}^{2} s_{3} - 3143 c_{4} s_{1} s_{2}^{2} s_{3} + 1674 c_{5} s_{1} s_{2}^{2} s_{3} s_{4} s_{6}}{10000}`$ | $`- \frac{837 s_{6} \left(c_{1} c_{2} c_{3} c_{4} s_{5} + c_{1} c_{2} c_{4}^{2} c_{5} s_{3} + c_{1} c_{2} c_{5} s_{3} s_{4}^{2} - c_{1} c_{3}^{2} s_{2} s_{4} s_{5} - c_{1} s_{2} s_{3}^{2} s_{4} s_{5} + c_{2}^{2} c_{3} c_{4}^{2} c_{5} s_{1} + c_{2}^{2} c_{3} c_{5} s_{1} s_{4}^{2} - c_{2}^{2} c_{4} s_{1} s_{3} s_{5} + c_{3} c_{4}^{2} c_{5} s_{1} s_{2}^{2} + c_{3} c_{5} s_{1} s_{2}^{2} s_{4}^{2} - c_{4} s_{1} s_{2}^{2} s_{3} s_{5}\right)}{5000}`$ | $`\frac{837 \left(c_{1} c_{2} c_{3} c_{4} c_{5} c_{6} - c_{1} c_{2} c_{3} c_{5}^{2} s_{4} s_{6} - c_{1} c_{2} c_{3} s_{4} s_{5}^{2} s_{6} - c_{1} c_{2} c_{4}^{2} c_{6} s_{3} s_{5} - c_{1} c_{2} c_{6} s_{3} s_{4}^{2} s_{5} - c_{1} c_{3}^{2} c_{4} c_{5}^{2} s_{2} s_{6} - c_{1} c_{3}^{2} c_{4} s_{2} s_{5}^{2} s_{6} - c_{1} c_{3}^{2} c_{5} c_{6} s_{2} s_{4} - c_{1} c_{4} c_{5}^{2} s_{2} s_{3}^{2} s_{6} - c_{1} c_{4} s_{2} s_{3}^{2} s_{5}^{2} s_{6} - c_{1} c_{5} c_{6} s_{2} s_{3}^{2} s_{4} - c_{2}^{2} c_{3} c_{4}^{2} c_{6} s_{1} s_{5} - c_{2}^{2} c_{3} c_{6} s_{1} s_{4}^{2} s_{5} - c_{2}^{2} c_{4} c_{5} c_{6} s_{1} s_{3} + c_{2}^{2} c_{5}^{2} s_{1} s_{3} s_{4} s_{6} + c_{2}^{2} s_{1} s_{3} s_{4} s_{5}^{2} s_{6} - c_{3} c_{4}^{2} c_{6} s_{1} s_{2}^{2} s_{5} - c_{3} c_{6} s_{1} s_{2}^{2} s_{4}^{2} s_{5} - c_{4} c_{5} c_{6} s_{1} s_{2}^{2} s_{3} + c_{5}^{2} s_{1} s_{2}^{2} s_{3} s_{4} s_{6} + s_{1} s_{2}^{2} s_{3} s_{4} s_{5}^{2} s_{6}\right)}{5000}`$ | $`0`$ |
-| $`v_y`$ | $`- \frac{1674 c_{1} c_{2} c_{3} c_{4} c_{5} s_{6} + 1674 c_{1} c_{2} c_{3} c_{6} s_{4} + 3143 c_{1} c_{2} c_{3} s_{4} - 1674 c_{1} c_{2} s_{3} s_{5} s_{6} - 128 c_{1} c_{2} s_{3} + 1674 c_{1} c_{4} c_{6} s_{2} + 3143 c_{1} c_{4} s_{2} - 1674 c_{1} c_{5} s_{2} s_{4} s_{6} + 4208 c_{1} s_{2} - 1674 c_{3} s_{1} s_{5} s_{6} - 128 c_{3} s_{1} - 1674 c_{4} c_{5} s_{1} s_{3} s_{6} - 1674 c_{6} s_{1} s_{3} s_{4} - 3143 s_{1} s_{3} s_{4} - 118 s_{1}}{10000}`$ | $`- \frac{s_{1} \cdot \left(1674 c_{2} c_{4} c_{6} + 3143 c_{2} c_{4} - 1674 c_{2} c_{5} s_{4} s_{6} + 4208 c_{2} - 1674 c_{3} c_{4} c_{5} s_{2} s_{6} - 1674 c_{3} c_{6} s_{2} s_{4} - 3143 c_{3} s_{2} s_{4} + 1674 s_{2} s_{3} s_{5} s_{6} + 128 s_{2} s_{3}\right)}{10000}`$ | $`- \frac{1674 c_{1} c_{2}^{2} c_{3} c_{4} c_{5} s_{6} + 1674 c_{1} c_{2}^{2} c_{3} c_{6} s_{4} + 3143 c_{1} c_{2}^{2} c_{3} s_{4} - 1674 c_{1} c_{2}^{2} s_{3} s_{5} s_{6} - 128 c_{1} c_{2}^{2} s_{3} + 1674 c_{1} c_{3} c_{4} c_{5} s_{2}^{2} s_{6} + 1674 c_{1} c_{3} c_{6} s_{2}^{2} s_{4} + 3143 c_{1} c_{3} s_{2}^{2} s_{4} - 1674 c_{1} s_{2}^{2} s_{3} s_{5} s_{6} - 128 c_{1} s_{2}^{2} s_{3} - 1674 c_{2} c_{3} s_{1} s_{5} s_{6} - 128 c_{2} c_{3} s_{1} - 1674 c_{2} c_{4} c_{5} s_{1} s_{3} s_{6} - 1674 c_{2} c_{6} s_{1} s_{3} s_{4} - 3143 c_{2} s_{1} s_{3} s_{4}}{10000}`$ | $`- \frac{1674 c_{1} c_{2}^{2} c_{4} c_{6} s_{3} + 3143 c_{1} c_{2}^{2} c_{4} s_{3} - 1674 c_{1} c_{2}^{2} c_{5} s_{3} s_{4} s_{6} + 1674 c_{1} c_{4} c_{6} s_{2}^{2} s_{3} + 3143 c_{1} c_{4} s_{2}^{2} s_{3} - 1674 c_{1} c_{5} s_{2}^{2} s_{3} s_{4} s_{6} + 1674 c_{2} c_{3} c_{4} c_{6} s_{1} + 3143 c_{2} c_{3} c_{4} s_{1} - 1674 c_{2} c_{3} c_{5} s_{1} s_{4} s_{6} - 1674 c_{3}^{2} c_{4} c_{5} s_{1} s_{2} s_{6} - 1674 c_{3}^{2} c_{6} s_{1} s_{2} s_{4} - 3143 c_{3}^{2} s_{1} s_{2} s_{4} - 1674 c_{4} c_{5} s_{1} s_{2} s_{3}^{2} s_{6} - 1674 c_{6} s_{1} s_{2} s_{3}^{2} s_{4} - 3143 s_{1} s_{2} s_{3}^{2} s_{4}}{10000}`$ | $`- \frac{837 s_{6} \left(c_{1} c_{2}^{2} c_{3} c_{4}^{2} c_{5} + c_{1} c_{2}^{2} c_{3} c_{5} s_{4}^{2} - c_{1} c_{2}^{2} c_{4} s_{3} s_{5} + c_{1} c_{3} c_{4}^{2} c_{5} s_{2}^{2} + c_{1} c_{3} c_{5} s_{2}^{2} s_{4}^{2} - c_{1} c_{4} s_{2}^{2} s_{3} s_{5} - c_{2} c_{3} c_{4} s_{1} s_{5} - c_{2} c_{4}^{2} c_{5} s_{1} s_{3} - c_{2} c_{5} s_{1} s_{3} s_{4}^{2} + c_{3}^{2} s_{1} s_{2} s_{4} s_{5} + s_{1} s_{2} s_{3}^{2} s_{4} s_{5}\right)}{5000}`$ | $`- \frac{837 \left(c_{1} c_{2}^{2} c_{3} c_{4}^{2} c_{6} s_{5} + c_{1} c_{2}^{2} c_{3} c_{6} s_{4}^{2} s_{5} + c_{1} c_{2}^{2} c_{4} c_{5} c_{6} s_{3} - c_{1} c_{2}^{2} c_{5}^{2} s_{3} s_{4} s_{6} - c_{1} c_{2}^{2} s_{3} s_{4} s_{5}^{2} s_{6} + c_{1} c_{3} c_{4}^{2} c_{6} s_{2}^{2} s_{5} + c_{1} c_{3} c_{6} s_{2}^{2} s_{4}^{2} s_{5} + c_{1} c_{4} c_{5} c_{6} s_{2}^{2} s_{3} - c_{1} c_{5}^{2} s_{2}^{2} s_{3} s_{4} s_{6} - c_{1} s_{2}^{2} s_{3} s_{4} s_{5}^{2} s_{6} + c_{2} c_{3} c_{4} c_{5} c_{6} s_{1} - c_{2} c_{3} c_{5}^{2} s_{1} s_{4} s_{6} - c_{2} c_{3} s_{1} s_{4} s_{5}^{2} s_{6} - c_{2} c_{4}^{2} c_{6} s_{1} s_{3} s_{5} - c_{2} c_{6} s_{1} s_{3} s_{4}^{2} s_{5} - c_{3}^{2} c_{4} c_{5}^{2} s_{1} s_{2} s_{6} - c_{3}^{2} c_{4} s_{1} s_{2} s_{5}^{2} s_{6} - c_{3}^{2} c_{5} c_{6} s_{1} s_{2} s_{4} - c_{4} c_{5}^{2} s_{1} s_{2} s_{3}^{2} s_{6} - c_{4} s_{1} s_{2} s_{3}^{2} s_{5}^{2} s_{6} - c_{5} c_{6} s_{1} s_{2} s_{3}^{2} s_{4}\right)}{5000}`$ | $`0`$ |
-| $`v_z`$ | $`0`$ | $`- \frac{\left(c_{1}^{2} + s_{1}^{2}\right) \left(1674 c_{2} c_{3} c_{4} c_{5} s_{6} + 1674 c_{2} c_{3} c_{6} s_{4} + 3143 c_{2} c_{3} s_{4} - 1674 c_{2} s_{3} s_{5} s_{6} - 128 c_{2} s_{3} + 1674 c_{4} c_{6} s_{2} + 3143 c_{4} s_{2} - 1674 c_{5} s_{2} s_{4} s_{6} + 4208 s_{2}\right)}{10000}`$ | $`\frac{s_{2} \left(c_{1}^{2} + s_{1}^{2}\right) \left(1674 c_{3} s_{5} s_{6} + 128 c_{3} + 1674 c_{4} c_{5} s_{3} s_{6} + 1674 c_{6} s_{3} s_{4} + 3143 s_{3} s_{4}\right)}{10000}`$ | $`- \frac{\left(c_{1}^{2} + s_{1}^{2}\right) \left(1674 c_{2} c_{3}^{2} c_{4} c_{5} s_{6} + 1674 c_{2} c_{3}^{2} c_{6} s_{4} + 3143 c_{2} c_{3}^{2} s_{4} + 1674 c_{2} c_{4} c_{5} s_{3}^{2} s_{6} + 1674 c_{2} c_{6} s_{3}^{2} s_{4} + 3143 c_{2} s_{3}^{2} s_{4} + 1674 c_{3} c_{4} c_{6} s_{2} + 3143 c_{3} c_{4} s_{2} - 1674 c_{3} c_{5} s_{2} s_{4} s_{6}\right)}{10000}`$ | $`\frac{837 s_{6} \left(c_{1}^{2} + s_{1}^{2}\right) \left(c_{2} c_{3}^{2} s_{4} s_{5} + c_{2} s_{3}^{2} s_{4} s_{5} + c_{3} c_{4} s_{2} s_{5} + c_{4}^{2} c_{5} s_{2} s_{3} + c_{5} s_{2} s_{3} s_{4}^{2}\right)}{5000}`$ | $`- \frac{837 \left(c_{1}^{2} + s_{1}^{2}\right) \left(c_{2} c_{3}^{2} c_{4} c_{5}^{2} s_{6} + c_{2} c_{3}^{2} c_{4} s_{5}^{2} s_{6} + c_{2} c_{3}^{2} c_{5} c_{6} s_{4} + c_{2} c_{4} c_{5}^{2} s_{3}^{2} s_{6} + c_{2} c_{4} s_{3}^{2} s_{5}^{2} s_{6} + c_{2} c_{5} c_{6} s_{3}^{2} s_{4} + c_{3} c_{4} c_{5} c_{6} s_{2} - c_{3} c_{5}^{2} s_{2} s_{4} s_{6} - c_{3} s_{2} s_{4} s_{5}^{2} s_{6} - c_{4}^{2} c_{6} s_{2} s_{3} s_{5} - c_{6} s_{2} s_{3} s_{4}^{2} s_{5}\right)}{5000}`$ | $`0`$ |
-| $`\omega_x`$ | $`0`$ | $`s_{1}`$ | $`- c_{1} s_{2}`$ | $`c_{1} c_{2} s_{3} + c_{3} s_{1}`$ | $`- c_{1} c_{2} c_{3} s_{4} - c_{1} c_{4} s_{2} + s_{1} s_{3} s_{4}`$ | $`c_{1} c_{2} c_{3} c_{4} s_{5} + c_{1} c_{2} c_{5} s_{3} - c_{1} s_{2} s_{4} s_{5} + c_{3} c_{5} s_{1} - c_{4} s_{1} s_{3} s_{5}`$ | $`- c_{1} c_{2} c_{3} c_{4} c_{5} s_{6} - c_{1} c_{2} c_{3} c_{6} s_{4} + c_{1} c_{2} s_{3} s_{5} s_{6} - c_{1} c_{4} c_{6} s_{2} + c_{1} c_{5} s_{2} s_{4} s_{6} + c_{3} s_{1} s_{5} s_{6} + c_{4} c_{5} s_{1} s_{3} s_{6} + c_{6} s_{1} s_{3} s_{4}`$ |
-| $`\omega_y`$ | $`0`$ | $`c_{1}`$ | $`s_{1} s_{2}`$ | $`c_{1} c_{3} - c_{2} s_{1} s_{3}`$ | $`c_{1} s_{3} s_{4} + c_{2} c_{3} s_{1} s_{4} + c_{4} s_{1} s_{2}`$ | $`c_{1} c_{3} c_{5} - c_{1} c_{4} s_{3} s_{5} - c_{2} c_{3} c_{4} s_{1} s_{5} - c_{2} c_{5} s_{1} s_{3} + s_{1} s_{2} s_{4} s_{5}`$ | $`c_{1} c_{3} s_{5} s_{6} + c_{1} c_{4} c_{5} s_{3} s_{6} + c_{1} c_{6} s_{3} s_{4} + c_{2} c_{3} c_{4} c_{5} s_{1} s_{6} + c_{2} c_{3} c_{6} s_{1} s_{4} - c_{2} s_{1} s_{3} s_{5} s_{6} + c_{4} c_{6} s_{1} s_{2} - c_{5} s_{1} s_{2} s_{4} s_{6}`$ |
-| $`\omega_z`$ | $`-1`$ | $`0`$ | $`- c_{2}`$ | $`- s_{2} s_{3}`$ | $`- c_{2} c_{4} + c_{3} s_{2} s_{4}`$ | $`- c_{2} s_{4} s_{5} - c_{3} c_{4} s_{2} s_{5} - c_{5} s_{2} s_{3}`$ | $`- c_{2} c_{4} c_{6} + c_{2} c_{5} s_{4} s_{6} + c_{3} c_{4} c_{5} s_{2} s_{6} + c_{3} c_{6} s_{2} s_{4} - s_{2} s_{3} s_{5} s_{6}`$ |
+$$
+J_{\mathrm{Gen3}}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)&C_{7}(q)\end{bmatrix}\in\mathbb{R}^{6\times7}.
+$$
+
+La diferenciación directa también da estas columnas: deriva la posición para obtener la velocidad lineal y convierte la derivada de la rotación en velocidad angular física. Si se derivan coordenadas roll-pitch-yaw sin esa conversión, se obtiene un Jacobiano analítico distinto, dependiente de la parametrización. Las diferencias finitas de 4.2 aproximan numéricamente la misma matriz geométrica.
 
 #### Interpretación y estática
 
-Cada columna indica el twist instantáneo producido por una velocidad unitaria en su articulación. El Jacobiano también relaciona fuerzas y pares por dualidad de potencia. Si $`W=[f^T,m^T]^T`$ es un wrench expresado en el marco compatible,
+Cada columna indica el twist instantáneo producido por una velocidad unitaria en su articulación. El Jacobiano también relaciona fuerzas y pares por dualidad de potencia. Si $W=[f^T,m^T]^T$ es un wrench expresado en el marco compatible,
 
 $$
-\tau = J_G^T W.
+\tau = J_{G}^T W.
 $$
 
-Esta relación usa el Jacobiano geométrico y un wrench compatible con su convención de twist. No requiere invertir $`J`$. Si se mezclan marco, orden lineal/angular o punto de referencia, la multiplicación puede dar números sin significado físico.
+Esta relación usa el Jacobiano geométrico y un wrench compatible con su convención de twist. No requiere invertir $J$. Si se mezclan marco, orden lineal/angular o punto de referencia, la multiplicación puede dar números sin significado físico.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Mezclar marco de ejes y marco del punto final | Expresa $`z_i`$, $`o_i`$ y $`p_E`$ en el mismo marco antes del producto vectorial. |
+| Mezclar marco de ejes y marco del punto final | Expresa $z_{i}$, $o_{i}$ y $p_{E}$ en el mismo marco antes del producto vectorial. |
 | Cambiar el orden lineal/angular sin avisar | Documenta la convención y reordena al cruzar interfaces de software. |
-| Usar el Jacobiano como una matriz constante | Recalcula $`J(q)`$ al cambiar la configuración. |
+| Usar el Jacobiano como una matriz constante | Recalcula $J(q)$ al cambiar la configuración. |
 | Tratar el Jacobiano analítico y el geométrico como intercambiables en 3D | Comprueba qué representa la parte angular y usa la conversión adecuada para la parametrización de orientación. |
 | Contar la propagación de velocidades como una matriz distinta | Reconoce que produce el Jacobiano geométrico al reunir las contribuciones de las articulaciones. |
-| Invertir $`J`$ para mapear fuerza a par | Usa $`J_G^T`$ con wrench y marcos compatibles. |
+| Invertir $J$ para mapear fuerza a par | Usa $J_{G}^T$ con wrench y marcos compatibles. |
 | Ignorar articulaciones prismáticas | Su columna aporta velocidad lineal en su eje y velocidad angular nula. |
 
 #### 💡 Resumen
@@ -415,7 +404,7 @@ El Jacobiano puede derivarse diferenciando la cinemática directa o construirse 
 |---|---|
 | [MCI numérica](#s3-2) | Usa el Jacobiano para convertir error de tarea en un paso articular. |
 | [Singularidades](#s5-2) | Se identifican por pérdida de rango o mal condicionamiento del Jacobiano. |
-| [Contacto y fuerzas](Interaccion-y-validacion#s9-1) | Usa $`J^T`$ para relacionar un wrench externo con pares articulares. |
+| [Contacto y fuerzas](Interaccion-y-validacion#s9-1) | Usa $J^T$ para relacionar un wrench externo con pares articulares. |
 
 #### 📚 Bibliografía del subapartado
 
@@ -432,41 +421,41 @@ La diferenciación numérica aproxima las columnas del Jacobiano perturbando una
 
 #### Diferencias hacia delante y centradas
 
-Sea $`f(q)`$ la salida de tarea usada para el Jacobiano y $`e_i`$ el vector que selecciona la articulación $`i`$. La diferencia hacia delante aproxima la columna $`i`$ como
+Sea $f(q)$ la salida de tarea usada para el Jacobiano y $e_{i}$ el vector que selecciona la articulación $i$. La diferencia hacia delante aproxima la columna $i$ como
 
 $$
-J_i(q) \approx \frac{f(q+\varepsilon e_i)-f(q)}{\varepsilon}.
+J_{i}(q) \approx \frac{f(q+\varepsilon e_{i})-f(q)}{\varepsilon}.
 $$
 
 La diferencia centrada evalúa ambos lados de la configuración y, para una función suave, reduce el error de truncamiento:
 
 $$
-J_i(q) \approx \frac{f(q+\varepsilon e_i)-f(q-\varepsilon e_i)}{2\varepsilon}.
+J_{i}(q) \approx \frac{f(q+\varepsilon e_{i})-f(q-\varepsilon e_{i})}{2\varepsilon}.
 $$
 
-En el ejemplo 2R, $`f(q)=[x(q),y(q),\phi(q)]^T`$, por lo que se puede comparar cada columna numérica con la matriz obtenida en 4.1. Al restar $`\phi`$, se toma la diferencia angular principal para evitar un salto artificial al cruzar $`-\pi/\pi`$. Si se usa el Jacobiano geométrico espacial, la diferencia de posición aproxima la parte lineal. Para su parte angular, se calcula la rotación relativa entre las poses perturbada y original y se expresa como un vector eje-ángulo; no se restan directamente matrices de rotación.
+En el ejemplo 2R, $f(q)=[x(q),y(q),\phi(q)]^T$, por lo que se puede comparar cada columna numérica con la matriz obtenida en 4.1. Al restar $\phi$, se toma la diferencia angular principal para evitar un salto artificial al cruzar $-\pi/\pi$. Si se usa el Jacobiano geométrico espacial, la diferencia de posición aproxima la parte lineal. Para su parte angular, se calcula la rotación relativa entre las poses perturbada y original y se expresa como un vector eje-ángulo; no se restan directamente matrices de rotación.
 
 Para una perturbación hacia delante en el marco base, puede escribirse
 
 $$
 J_{\omega,i}^{s}(q)\approx
-\frac{\phi\left(R(q+\varepsilon e_i)R(q)^T\right)}{\varepsilon},
+\frac{\phi\left(R(q+\varepsilon e_{i})R(q)^T\right)}{\varepsilon},
 $$
 
-donde $`\phi(R)`$ devuelve el vector de rotación equivalente a $`R`$. Para una diferencia centrada en el marco base, se usa
+donde $\phi(R)$ devuelve el vector de rotación equivalente a $R$. Para una diferencia centrada en el marco base, se usa
 
 $$
 J_{\omega,i}^{s}(q)\approx
-\frac{\phi\left(R(q+\varepsilon e_i)R(q-\varepsilon e_i)^T\right)}{2\varepsilon}.
+\frac{\phi\left(R(q+\varepsilon e_{i})R(q-\varepsilon e_{i})^T\right)}{2\varepsilon}.
 $$
 
 En el marco del efector cambia el orden de la rotación relativa; debe coincidir con la convención del Jacobiano que se valida.
 
 #### Código de diferencias finitas para los tres brazos
 
-Una transición entre dos configuraciones generales solo mide el movimiento en una dirección articular y permite estimar $`J\dot q`$, pero no todas las columnas de $`J`$. Para formar la matriz completa, el programa parte de una configuración $`q_0`$ en $`t_0`$ y repite la medición: en cada ensayo crea un $`q_1`$ que cambia un solo joint. La columna se calcula dividiendo la variación de velocidad del efector por la velocidad de ese joint. Se mantiene así la interpretación temporal de la diferencia y se identifica qué articulación genera cada columna.
+Una transición entre dos configuraciones generales solo mide el movimiento en una dirección articular y permite estimar $J\dot q$, pero no todas las columnas de $J$. Para formar la matriz completa, el programa parte de una configuración $q_{0}$ en $t_{0}$ y repite la medición: en cada ensayo crea un $q_{1}$ que cambia un solo joint. La columna se calcula dividiendo la variación de velocidad del efector por la velocidad de ese joint. Se mantiene así la interpretación temporal de la diferencia y se identifica qué articulación genera cada columna.
 
-En estos ejemplos se usa $`t_0=0\,\mathrm{s}`$, $`t_1=0.1\,\mathrm{s}`$ y un incremento de $`0.001`$ por articulación: radianes para las revolutas y metros para la prismática del SCARA. En cada ensayo $`i`$, $`q_1^{(i)}=q_0+\Delta q_i e_i`$: todas las coordenadas conservan el valor inicial salvo la del joint perturbado. Las configuraciones iniciales son distintas porque cada brazo tiene una geometría y un número de joints diferentes; los programas imprimen $`q_0`$, cada $`q_1^{(i)}`$ y las unidades. Para la parte angular se calcula el logaritmo de la rotación relativa $`R_1R_0^T`$, expresado en el marco base.
+En estos ejemplos se usa $t_{0}=0\,s$, $t_{1}=0.1\,s$ y un incremento de $0.001$ por articulación: radianes para las revolutas y metros para la prismática del SCARA. En cada ensayo $i$, $q_{1}^{(i)}=q_{0}+\Delta q_{i} e_{i}$: todas las coordenadas conservan el valor inicial salvo la del joint perturbado. Las configuraciones iniciales son distintas porque cada brazo tiene una geometría y un número de joints diferentes; los programas imprimen $q_{0}$, cada $q_{1}^{(i)}$ y las unidades. Para la parte angular se calcula el logaritmo de la rotación relativa $R_{1}R_{0}^T$, expresado en el marco base.
 
 ```python
 dt = t1 - t0
@@ -481,7 +470,7 @@ for i, delta_q in enumerate(incrementos):
 
 Cada archivo ejecutable muestra su matriz numérica completa. Con las configuraciones y pasos indicados, los resultados redondeados son:
 
-**SCARA RRP — $`q_0=[0.35,-0.60,0.08]^T`$ rad/m; matriz $`6\times3`$.** La tercera columna corresponde a $`s_3`$ positivo hacia abajo.
+**SCARA RRP — $q_{0}=[0.35,-0.60,0.08]^T$ rad/m; matriz $6\times3$.** La tercera columna corresponde a $s_{3}$ positivo hacia abajo.
 
 ```text
 [[-0.024112  0.061730  0.000000]
@@ -492,7 +481,7 @@ Cada archivo ejecutable muestra su matriz numérica completa. Con las configurac
  [ 1.000000  1.000000  0.000000]]
 ```
 
-**UR5e — $`q_0=[0.25,-1.15,1.00,-0.45,0.85,-0.20]^T`$ rad; matriz $`6\times6`$.**
+**UR5e — $q_{0}=[0.25,-1.15,1.00,-0.45,0.85,-0.20]^T$ rad; matriz $6\times6$.**
 
 ```text
 [[ 0.361251 -0.393533 -0.017752  0.038848 -0.071057  0.000000]
@@ -503,7 +492,7 @@ Cada archivo ejecutable muestra su matriz numérica completa. Con las configurac
  [ 1.000000  0.000000  0.000000  0.000000 -0.825336  0.424205]]
 ```
 
-**Kinova Gen3 — $`q_0=[0.20,-0.50,0.60,0.70,-0.40,0.50,0.30]^T`$ rad; matriz $`6\times7`$.**
+**Kinova Gen3 — $q_{0}=[0.20,-0.50,0.60,0.70,-0.40,0.50,0.30]^T$ rad; matriz $6\times7$.**
 
 ```text
 [[-0.175850  0.766448 -0.218821  0.348509 -0.024311  0.137877  0.000000]
@@ -514,25 +503,25 @@ Cada archivo ejecutable muestra su matriz numérica completa. Con las configurac
  [-1.000000  0.000000 -0.877583  0.270704 -0.926121  0.351641 -0.747277]]
 ```
 
-En cada robot, estas matrices aproximadas se comparan en el programa con la matriz geométrica evaluada en el mismo $`q_0`$. La mayor diferencia absoluta con el paso escogido es menor que $`4\times10^{-4}`$ en los tres casos. El error depende de la configuración, del tamaño del paso y de la precisión numérica; el resultado no sustituye la forma simbólica de los tres métodos de 4.1.
+En cada robot, estas matrices aproximadas se comparan en el programa con la matriz geométrica evaluada en el mismo $q_{0}$. La mayor diferencia absoluta con el paso escogido es menor que $4\times10^{-4}$ en los tres casos. El error depende de la configuración, del tamaño del paso y de la precisión numérica; el resultado no sustituye la forma simbólica de los tres métodos de 4.1.
 
 Los programas independientes son [SCARA](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/4-diferencias-finitas/scara_diferencias_finitas.py), [UR5e](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/4-diferencias-finitas/ur5e_diferencias_finitas.py) y [Kinova Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/Python/4-Jacobiano/4-diferencias-finitas/gen3_diferencias_finitas.py). Cada uno imprime el Jacobiano completo y el estado usado para calcularlo.
 
 #### Elección del paso y lectura del error
 
-El paso $`\varepsilon`$ crea un compromiso. Si es grande, el cambio ya no representa bien el comportamiento local; si es demasiado pequeño, la resta de valores casi iguales amplifica el redondeo. La diferencia centrada suele ser más precisa para pasos adecuados, aunque requiere dos evaluaciones por columna. Si una articulación está en un límite y una de las perturbaciones no es admisible, se usa una diferencia unilateral o se elige otra configuración.
+El paso $\varepsilon$ crea un compromiso. Si es grande, el cambio ya no representa bien el comportamiento local; si es demasiado pequeño, la resta de valores casi iguales amplifica el redondeo. La diferencia centrada suele ser más precisa para pasos adecuados, aunque requiere dos evaluaciones por columna. Si una articulación está en un límite y una de las perturbaciones no es admisible, se usa una diferencia unilateral o se elige otra configuración.
 
-Para validar, se compara $`J(q)\dot q`$ con el cambio de tarea obtenido al avanzar una pequeña cantidad en la dirección $`\dot q`$. La comparación debe usar el mismo marco, convención angular, punto del efector, orden de componentes y unidades. Repetir con varias configuraciones y varios pasos permite distinguir un error de fórmula de una perturbación mal elegida.
+Para validar, se compara $J(q)\dot q$ con el cambio de tarea obtenido al avanzar una pequeña cantidad en la dirección $\dot q$. La comparación debe usar el mismo marco, convención angular, punto del efector, orden de componentes y unidades. Repetir con varias configuraciones y varios pasos permite distinguir un error de fórmula de una perturbación mal elegida.
 
-Para una salida de tarea en coordenadas $`f(q)`$, una comprobación direccional es
+Para una salida de tarea en coordenadas $f(q)$, una comprobación direccional es
 
 $$
 V_{\mathrm{FD}}(\varepsilon)=\frac{f(q+\varepsilon\dot q)-f(q)}{\varepsilon}.
 $$
 
-Se compara con $`J_A(q)\dot q`$.
+Se compara con $J_{A}(q)\dot q$.
 
-Esta comprobación en coordenadas de tarea corresponde al Jacobiano analítico $`J_A`$. En los programas de este apartado, que devuelven el Jacobiano geométrico, la diferencia lineal usa $`p_1-p_0`$ y la angular usa el vector de la rotación relativa; así se compara con $`J_G(q)\dot q`$ sin tratar los ángulos de Euler como si fueran $`\omega`$.
+Esta comprobación en coordenadas de tarea corresponde al Jacobiano analítico $J_{A}$. En los programas de este apartado, que devuelven el Jacobiano geométrico, la diferencia lineal usa $p_{1}-p_{0}$ y la angular usa el vector de la rotación relativa; así se compara con $J_{G}(q)\dot q$ sin tratar los ángulos de Euler como si fueran $\omega$.
 
 En un robot con articulaciones revolutas y prismáticas, el paso de cada coordenada debe respetar sus unidades (radianes o metros); el mismo valor numérico no representa necesariamente una perturbación comparable.
 
