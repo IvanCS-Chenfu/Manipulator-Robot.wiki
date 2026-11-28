@@ -304,7 +304,7 @@ El **Modelo Cinemático Directo (MCD)** responde a esta pregunta: dada una confi
 
 #### Convenciones y orden de trabajo
 
-En cada brazo seguiremos el mismo recorrido: croquis de eslabones y joints, tabla DH de la convención, lectura de sus valores, diagrama de los marcos asignados y composición final del MCD. Todas las longitudes se expresan en metros y los ángulos en radianes. La primera columna identifica la transformación desde el marco anterior hasta el siguiente.
+En cada brazo seguiremos el mismo recorrido: croquis de eslabones y joints, tabla DH de la convención, lectura de sus valores, diagrama de los marcos asignados y composición final del MCD. Todas las longitudes se expresan en metros y los ángulos en radianes. La primera columna identifica la transformación desde el marco anterior hasta el siguiente. Las hojas CSV enlazadas bajo las matrices permiten cambiar las variables articulares y recalcular sus entradas; las fórmulas usan `SIN` y `COS` para importarse en Hojas de cálculo de Google.
 
 #### DH1: convención clásica
 
@@ -342,17 +342,16 @@ Los dos valores $a_1=a_2=0.250$ m son las longitudes de los brazos horizontales 
 
 ![Marcos DH1 del SCARA RRP](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_dh1_marcos.png)
 
-El MCD hasta el carro del joint prismático es
+El MCD hasta el carro del joint prismático se muestra en una tabla de componentes. La matriz final es la misma para DH1 y DH2.
 
-$$
-{}^0T_E^{DH1}(q)=A_1^{DH1}A_2^{DH1}A_3^{DH1}=
-\begin{bmatrix}
-\cos(q_1+q_2)&-\sin(q_1+q_2)&0&0.250\cos q_1+0.250\cos(q_1+q_2)\\
-\sin(q_1+q_2)&\cos(q_1+q_2)&0&0.250\sin q_1+0.250\sin(q_1+q_2)\\
-0&0&1&-s_3\\
-0&0&0&1
-\end{bmatrix}.
-$$
+| Fila | Columna 1 | Columna 2 | Columna 3 | Columna 4 |
+|---:|---|---|---|---|
+| 1 | ![Entrada 1,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t11.svg) | ![Entrada 1,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t12.svg) | ![Entrada 1,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t13.svg) | ![Entrada 1,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t14.svg) |
+| 2 | ![Entrada 2,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t21.svg) | ![Entrada 2,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t22.svg) | ![Entrada 2,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t23.svg) | ![Entrada 2,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t24.svg) |
+| 3 | ![Entrada 3,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t31.svg) | ![Entrada 3,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t32.svg) | ![Entrada 3,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t33.svg) | ![Entrada 3,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t34.svg) |
+| 4 | ![Entrada 4,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t41.svg) | ![Entrada 4,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t42.svg) | ![Entrada 4,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t43.svg) | ![Entrada 4,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/scara-t44.svg) |
+
+Descarga la [hoja de cálculo CSV del MCD del SCARA RRP](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/mcd_scara.csv). Edita $q_1$, $q_2$ (rad) y $s_3$ (m) para recalcular la matriz.
 
 ##### UR5e
 
@@ -383,14 +382,16 @@ Se definen $c_i=\cos(q_i)$ y $s_i=\sin(q_i)$. La matriz completa queda:
 
 ###### Matriz completa del UR5e (común a DH1 y DH2)
 
-La expresión se presenta como una tabla de componentes para que cada término matemático se renderice por separado. Esta misma matriz final resulta al multiplicar las tablas DH1 y DH2; las transformaciones intermedias sí son distintas.
+La matriz final se presenta en una tabla de componentes SVG. Es la misma al multiplicar las tablas DH1 y DH2; las transformaciones intermedias sí son distintas.
 
-| fila | columna 1 | columna 2 | columna 3 | columna 4 |
+| Fila | Columna 1 | Columna 2 | Columna 3 | Columna 4 |
 |---:|---|---|---|---|
-| 1 | $c_{1} c_{2} c_{3} c_{4} c_{5} c_{6} - c_{1} c_{2} c_{3} s_{4} s_{6} - c_{1} c_{2} c_{4} s_{3} s_{6} - c_{1} c_{2} c_{5} c_{6} s_{3} s_{4} - c_{1} c_{3} c_{4} s_{2} s_{6} - c_{1} c_{3} c_{5} c_{6} s_{2} s_{4} - c_{1} c_{4} c_{5} c_{6} s_{2} s_{3} + c_{1} s_{2} s_{3} s_{4} s_{6} + c_{6} s_{1} s_{5}$ | $- c_{1} c_{2} c_{3} c_{4} c_{5} s_{6} - c_{1} c_{2} c_{3} c_{6} s_{4} - c_{1} c_{2} c_{4} c_{6} s_{3} + c_{1} c_{2} c_{5} s_{3} s_{4} s_{6} - c_{1} c_{3} c_{4} c_{6} s_{2} + c_{1} c_{3} c_{5} s_{2} s_{4} s_{6} + c_{1} c_{4} c_{5} s_{2} s_{3} s_{6} + c_{1} c_{6} s_{2} s_{3} s_{4} - s_{1} s_{5} s_{6}$ | $- c_{1} c_{2} c_{3} c_{4} s_{5} + c_{1} c_{2} s_{3} s_{4} s_{5} + c_{1} c_{3} s_{2} s_{4} s_{5} + c_{1} c_{4} s_{2} s_{3} s_{5} + c_{5} s_{1}$ | $- \frac{249 c_{1} c_{2} c_{3} c_{4} s_{5}}{2500} + \frac{997 c_{1} c_{2} c_{3} s_{4}}{10000} - \frac{1961 c_{1} c_{2} c_{3}}{5000} + \frac{997 c_{1} c_{2} c_{4} s_{3}}{10000} + \frac{249 c_{1} c_{2} s_{3} s_{4} s_{5}}{2500} - \frac{17 c_{1} c_{2}}{40} + \frac{997 c_{1} c_{3} c_{4} s_{2}}{10000} + \frac{249 c_{1} c_{3} s_{2} s_{4} s_{5}}{2500} + \frac{249 c_{1} c_{4} s_{2} s_{3} s_{5}}{2500} - \frac{997 c_{1} s_{2} s_{3} s_{4}}{10000} + \frac{1961 c_{1} s_{2} s_{3}}{5000} + \frac{249 c_{5} s_{1}}{2500} + \frac{1333 s_{1}}{10000}$ |
-| 2 | $- c_{1} c_{6} s_{5} + c_{2} c_{3} c_{4} c_{5} c_{6} s_{1} - c_{2} c_{3} s_{1} s_{4} s_{6} - c_{2} c_{4} s_{1} s_{3} s_{6} - c_{2} c_{5} c_{6} s_{1} s_{3} s_{4} - c_{3} c_{4} s_{1} s_{2} s_{6} - c_{3} c_{5} c_{6} s_{1} s_{2} s_{4} - c_{4} c_{5} c_{6} s_{1} s_{2} s_{3} + s_{1} s_{2} s_{3} s_{4} s_{6}$ | $c_{1} s_{5} s_{6} - c_{2} c_{3} c_{4} c_{5} s_{1} s_{6} - c_{2} c_{3} c_{6} s_{1} s_{4} - c_{2} c_{4} c_{6} s_{1} s_{3} + c_{2} c_{5} s_{1} s_{3} s_{4} s_{6} - c_{3} c_{4} c_{6} s_{1} s_{2} + c_{3} c_{5} s_{1} s_{2} s_{4} s_{6} + c_{4} c_{5} s_{1} s_{2} s_{3} s_{6} + c_{6} s_{1} s_{2} s_{3} s_{4}$ | $- c_{1} c_{5} - c_{2} c_{3} c_{4} s_{1} s_{5} + c_{2} s_{1} s_{3} s_{4} s_{5} + c_{3} s_{1} s_{2} s_{4} s_{5} + c_{4} s_{1} s_{2} s_{3} s_{5}$ | $- \frac{249 c_{1} c_{5}}{2500} - \frac{1333 c_{1}}{10000} - \frac{249 c_{2} c_{3} c_{4} s_{1} s_{5}}{2500} + \frac{997 c_{2} c_{3} s_{1} s_{4}}{10000} - \frac{1961 c_{2} c_{3} s_{1}}{5000} + \frac{997 c_{2} c_{4} s_{1} s_{3}}{10000} + \frac{249 c_{2} s_{1} s_{3} s_{4} s_{5}}{2500} - \frac{17 c_{2} s_{1}}{40} + \frac{997 c_{3} c_{4} s_{1} s_{2}}{10000} + \frac{249 c_{3} s_{1} s_{2} s_{4} s_{5}}{2500} + \frac{249 c_{4} s_{1} s_{2} s_{3} s_{5}}{2500} - \frac{997 s_{1} s_{2} s_{3} s_{4}}{10000} + \frac{1961 s_{1} s_{2} s_{3}}{5000}$ |
-| 3 | $c_{2} c_{3} c_{4} s_{6} + c_{2} c_{3} c_{5} c_{6} s_{4} + c_{2} c_{4} c_{5} c_{6} s_{3} - c_{2} s_{3} s_{4} s_{6} + c_{3} c_{4} c_{5} c_{6} s_{2} - c_{3} s_{2} s_{4} s_{6} - c_{4} s_{2} s_{3} s_{6} - c_{5} c_{6} s_{2} s_{3} s_{4}$ | $c_{2} c_{3} c_{4} c_{6} - c_{2} c_{3} c_{5} s_{4} s_{6} - c_{2} c_{4} c_{5} s_{3} s_{6} - c_{2} c_{6} s_{3} s_{4} - c_{3} c_{4} c_{5} s_{2} s_{6} - c_{3} c_{6} s_{2} s_{4} - c_{4} c_{6} s_{2} s_{3} + c_{5} s_{2} s_{3} s_{4} s_{6}$ | $- c_{2} c_{3} s_{4} s_{5} - c_{2} c_{4} s_{3} s_{5} - c_{3} c_{4} s_{2} s_{5} + s_{2} s_{3} s_{4} s_{5}$ | $- \frac{997 c_{2} c_{3} c_{4}}{10000} - \frac{249 c_{2} c_{3} s_{4} s_{5}}{2500} - \frac{249 c_{2} c_{4} s_{3} s_{5}}{2500} + \frac{997 c_{2} s_{3} s_{4}}{10000} - \frac{1961 c_{2} s_{3}}{5000} - \frac{249 c_{3} c_{4} s_{2} s_{5}}{2500} + \frac{997 c_{3} s_{2} s_{4}}{10000} - \frac{1961 c_{3} s_{2}}{5000} + \frac{997 c_{4} s_{2} s_{3}}{10000} + \frac{249 s_{2} s_{3} s_{4} s_{5}}{2500} - \frac{17 s_{2}}{40} + \frac{13}{80}$ |
-| 4 | $0$ | $0$ | $0$ | $1$ |
+| 1 | ![Entrada 1,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t11.svg) | ![Entrada 1,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t12.svg) | ![Entrada 1,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t13.svg) | ![Entrada 1,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t14.svg) |
+| 2 | ![Entrada 2,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t21.svg) | ![Entrada 2,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t22.svg) | ![Entrada 2,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t23.svg) | ![Entrada 2,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t24.svg) |
+| 3 | ![Entrada 3,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t31.svg) | ![Entrada 3,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t32.svg) | ![Entrada 3,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t33.svg) | ![Entrada 3,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t34.svg) |
+| 4 | ![Entrada 4,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t41.svg) | ![Entrada 4,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t42.svg) | ![Entrada 4,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t43.svg) | ![Entrada 4,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/ur5e-t44.svg) |
+
+Descarga la [hoja de cálculo CSV del MCD del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/ur5e_Figura/mcd_ur5e.csv). Edita las variables articulares para recalcular la matriz homogénea.
 
 ##### Kinova Gen3 de 7 DoF
 
@@ -423,15 +424,16 @@ Se definen $c_i=\cos(q_i)$ y $s_i=\sin(q_i)$. La matriz completa queda:
 
 ###### Matriz completa del Kinova Gen3 (común a DH1 y DH2)
 
-La expresión se presenta como una tabla de componentes para que cada término matemático se renderice por separado. Esta misma matriz final resulta al multiplicar las tablas DH1 y DH2; las transformaciones intermedias sí son distintas.
+La matriz final se presenta en una tabla de componentes SVG. Es la misma al multiplicar las tablas DH1 y DH2; las transformaciones intermedias sí son distintas.
 
-| fila | columna 1 | columna 2 | columna 3 | columna 4 |
+| Fila | Columna 1 | Columna 2 | Columna 3 | Columna 4 |
 |---:|---|---|---|---|
-| 1 | $c_{1} c_{2} c_{3} c_{4} c_{5} c_{6} c_{7} - c_{1} c_{2} c_{3} c_{4} s_{5} s_{7} - c_{1} c_{2} c_{3} c_{7} s_{4} s_{6} - c_{1} c_{2} c_{5} s_{3} s_{7} - c_{1} c_{2} c_{6} c_{7} s_{3} s_{5} - c_{1} c_{4} c_{7} s_{2} s_{6} - c_{1} c_{5} c_{6} c_{7} s_{2} s_{4} + c_{1} s_{2} s_{4} s_{5} s_{7} - c_{3} c_{5} s_{1} s_{7} - c_{3} c_{6} c_{7} s_{1} s_{5} - c_{4} c_{5} c_{6} c_{7} s_{1} s_{3} + c_{4} s_{1} s_{3} s_{5} s_{7} + c_{7} s_{1} s_{3} s_{4} s_{6}$ | $c_{1} c_{2} c_{3} c_{4} c_{5} c_{6} s_{7} + c_{1} c_{2} c_{3} c_{4} c_{7} s_{5} - c_{1} c_{2} c_{3} s_{4} s_{6} s_{7} + c_{1} c_{2} c_{5} c_{7} s_{3} - c_{1} c_{2} c_{6} s_{3} s_{5} s_{7} - c_{1} c_{4} s_{2} s_{6} s_{7} - c_{1} c_{5} c_{6} s_{2} s_{4} s_{7} - c_{1} c_{7} s_{2} s_{4} s_{5} + c_{3} c_{5} c_{7} s_{1} - c_{3} c_{6} s_{1} s_{5} s_{7} - c_{4} c_{5} c_{6} s_{1} s_{3} s_{7} - c_{4} c_{7} s_{1} s_{3} s_{5} + s_{1} s_{3} s_{4} s_{6} s_{7}$ | $c_{1} c_{2} c_{3} c_{4} c_{5} s_{6} + c_{1} c_{2} c_{3} c_{6} s_{4} - c_{1} c_{2} s_{3} s_{5} s_{6} + c_{1} c_{4} c_{6} s_{2} - c_{1} c_{5} s_{2} s_{4} s_{6} - c_{3} s_{1} s_{5} s_{6} - c_{4} c_{5} s_{1} s_{3} s_{6} - c_{6} s_{1} s_{3} s_{4}$ | $\frac{837 c_{1} c_{2} c_{3} c_{4} c_{5} s_{6}}{5000} + \frac{837 c_{1} c_{2} c_{3} c_{6} s_{4}}{5000} + \frac{3143 c_{1} c_{2} c_{3} s_{4}}{10000} - \frac{837 c_{1} c_{2} s_{3} s_{5} s_{6}}{5000} - \frac{8 c_{1} c_{2} s_{3}}{625} + \frac{837 c_{1} c_{4} c_{6} s_{2}}{5000} + \frac{3143 c_{1} c_{4} s_{2}}{10000} - \frac{837 c_{1} c_{5} s_{2} s_{4} s_{6}}{5000} + \frac{263 c_{1} s_{2}}{625} - \frac{837 c_{3} s_{1} s_{5} s_{6}}{5000} - \frac{8 c_{3} s_{1}}{625} - \frac{837 c_{4} c_{5} s_{1} s_{3} s_{6}}{5000} - \frac{837 c_{6} s_{1} s_{3} s_{4}}{5000} - \frac{3143 s_{1} s_{3} s_{4}}{10000} - \frac{59 s_{1}}{5000}$ |
-| 2 | $- c_{1} c_{3} c_{5} s_{7} - c_{1} c_{3} c_{6} c_{7} s_{5} - c_{1} c_{4} c_{5} c_{6} c_{7} s_{3} + c_{1} c_{4} s_{3} s_{5} s_{7} + c_{1} c_{7} s_{3} s_{4} s_{6} - c_{2} c_{3} c_{4} c_{5} c_{6} c_{7} s_{1} + c_{2} c_{3} c_{4} s_{1} s_{5} s_{7} + c_{2} c_{3} c_{7} s_{1} s_{4} s_{6} + c_{2} c_{5} s_{1} s_{3} s_{7} + c_{2} c_{6} c_{7} s_{1} s_{3} s_{5} + c_{4} c_{7} s_{1} s_{2} s_{6} + c_{5} c_{6} c_{7} s_{1} s_{2} s_{4} - s_{1} s_{2} s_{4} s_{5} s_{7}$ | $c_{1} c_{3} c_{5} c_{7} - c_{1} c_{3} c_{6} s_{5} s_{7} - c_{1} c_{4} c_{5} c_{6} s_{3} s_{7} - c_{1} c_{4} c_{7} s_{3} s_{5} + c_{1} s_{3} s_{4} s_{6} s_{7} - c_{2} c_{3} c_{4} c_{5} c_{6} s_{1} s_{7} - c_{2} c_{3} c_{4} c_{7} s_{1} s_{5} + c_{2} c_{3} s_{1} s_{4} s_{6} s_{7} - c_{2} c_{5} c_{7} s_{1} s_{3} + c_{2} c_{6} s_{1} s_{3} s_{5} s_{7} + c_{4} s_{1} s_{2} s_{6} s_{7} + c_{5} c_{6} s_{1} s_{2} s_{4} s_{7} + c_{7} s_{1} s_{2} s_{4} s_{5}$ | $- c_{1} c_{3} s_{5} s_{6} - c_{1} c_{4} c_{5} s_{3} s_{6} - c_{1} c_{6} s_{3} s_{4} - c_{2} c_{3} c_{4} c_{5} s_{1} s_{6} - c_{2} c_{3} c_{6} s_{1} s_{4} + c_{2} s_{1} s_{3} s_{5} s_{6} - c_{4} c_{6} s_{1} s_{2} + c_{5} s_{1} s_{2} s_{4} s_{6}$ | $- \frac{837 c_{1} c_{3} s_{5} s_{6}}{5000} - \frac{8 c_{1} c_{3}}{625} - \frac{837 c_{1} c_{4} c_{5} s_{3} s_{6}}{5000} - \frac{837 c_{1} c_{6} s_{3} s_{4}}{5000} - \frac{3143 c_{1} s_{3} s_{4}}{10000} - \frac{59 c_{1}}{5000} - \frac{837 c_{2} c_{3} c_{4} c_{5} s_{1} s_{6}}{5000} - \frac{837 c_{2} c_{3} c_{6} s_{1} s_{4}}{5000} - \frac{3143 c_{2} c_{3} s_{1} s_{4}}{10000} + \frac{837 c_{2} s_{1} s_{3} s_{5} s_{6}}{5000} + \frac{8 c_{2} s_{1} s_{3}}{625} - \frac{837 c_{4} c_{6} s_{1} s_{2}}{5000} - \frac{3143 c_{4} s_{1} s_{2}}{10000} + \frac{837 c_{5} s_{1} s_{2} s_{4} s_{6}}{5000} - \frac{263 s_{1} s_{2}}{625}$ |
-| 3 | $- c_{2} c_{4} c_{7} s_{6} - c_{2} c_{5} c_{6} c_{7} s_{4} + c_{2} s_{4} s_{5} s_{7} - c_{3} c_{4} c_{5} c_{6} c_{7} s_{2} + c_{3} c_{4} s_{2} s_{5} s_{7} + c_{3} c_{7} s_{2} s_{4} s_{6} + c_{5} s_{2} s_{3} s_{7} + c_{6} c_{7} s_{2} s_{3} s_{5}$ | $- c_{2} c_{4} s_{6} s_{7} - c_{2} c_{5} c_{6} s_{4} s_{7} - c_{2} c_{7} s_{4} s_{5} - c_{3} c_{4} c_{5} c_{6} s_{2} s_{7} - c_{3} c_{4} c_{7} s_{2} s_{5} + c_{3} s_{2} s_{4} s_{6} s_{7} - c_{5} c_{7} s_{2} s_{3} + c_{6} s_{2} s_{3} s_{5} s_{7}$ | $c_{2} c_{4} c_{6} - c_{2} c_{5} s_{4} s_{6} - c_{3} c_{4} c_{5} s_{2} s_{6} - c_{3} c_{6} s_{2} s_{4} + s_{2} s_{3} s_{5} s_{6}$ | $\frac{837 c_{2} c_{4} c_{6}}{5000} + \frac{3143 c_{2} c_{4}}{10000} - \frac{837 c_{2} c_{5} s_{4} s_{6}}{5000} + \frac{263 c_{2}}{625} - \frac{837 c_{3} c_{4} c_{5} s_{2} s_{6}}{5000} - \frac{837 c_{3} c_{6} s_{2} s_{4}}{5000} - \frac{3143 c_{3} s_{2} s_{4}}{10000} + \frac{837 s_{2} s_{3} s_{5} s_{6}}{5000} + \frac{8 s_{2} s_{3}}{625} + \frac{178}{625}$ |
-| 4 | $0$ | $0$ | $0$ | $1$ |
-#### DH2: convención modificada de Craig
+| 1 | ![Entrada 1,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t11.svg) | ![Entrada 1,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t12.svg) | ![Entrada 1,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t13.svg) | ![Entrada 1,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t14.svg) |
+| 2 | ![Entrada 2,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t21.svg) | ![Entrada 2,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t22.svg) | ![Entrada 2,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t23.svg) | ![Entrada 2,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t24.svg) |
+| 3 | ![Entrada 3,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t31.svg) | ![Entrada 3,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t32.svg) | ![Entrada 3,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t33.svg) | ![Entrada 3,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t34.svg) |
+| 4 | ![Entrada 4,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t41.svg) | ![Entrada 4,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t42.svg) | ![Entrada 4,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t43.svg) | ![Entrada 4,4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/gen3-t44.svg) |
+
+Descarga la [hoja de cálculo CSV del MCD del Kinova Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/gen3_Figura/mcd_gen3.csv). Edita las variables articulares para recalcular la matriz homogénea.
 
 En DH2, el marco $i$ se asocia al eje del joint $i$. Los parámetros $a_{i-1}$ y $\alpha_{i-1}$ describen la normal común y el giro entre $z_{i-1}$ y $z_i$; $d_i$ y $\theta_i$ se miden sobre o alrededor de $z_i$. Por eso el índice de $a$ y $\alpha$ se desplaza respecto a la tabla clásica.
 
@@ -469,17 +471,7 @@ $a_0=0$ porque no hay distancia lateral entre base y el primer eje. $a_1$ y $a_2
 
 ![Marcos DH2 del SCARA RRP](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_dh2_marcos.png)
 
-El MCD coincide con el resultado clásico:
-
-$$
-{}^0T_E^{DH2}(q)=A_1^{DH2}A_2^{DH2}A_3^{DH2}=
-\begin{bmatrix}
-\cos(q_1+q_2)&-\sin(q_1+q_2)&0&0.250\cos q_1+0.250\cos(q_1+q_2)\\
-\sin(q_1+q_2)&\cos(q_1+q_2)&0&0.250\sin q_1+0.250\sin(q_1+q_2)\\
-0&0&1&-s_3\\
-0&0&0&1
-\end{bmatrix}.
-$$
+El resultado final coincide entrada a entrada con la tabla completa del SCARA RRP presentada en DH1. El [CSV del MCD](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/2-MCD/scara_Figura/mcd_scara.csv) evalúa esa matriz común a ambas convenciones.
 
 ##### UR5e
 
