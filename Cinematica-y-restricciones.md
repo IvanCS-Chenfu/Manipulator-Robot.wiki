@@ -350,7 +350,7 @@ para una revoluta. Para una prismática, $C_{i}(q)=[a_{i}(q);0_{3}]$; el SCARA u
 Columnas en el orden $q_{1},q_{2},s_{3}$; filas en el orden $[v_{x},v_{y},v_{z},\omega_{x},\omega_{y},\omega_{z}]^T$:
 
 $$
-J_{\mathrm{SCARA}}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)\end{bmatrix}\in\mathbb{R}^{6\times3},
+J_{S}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)\end{bmatrix}(6\times3),
 \qquad C_{3}(q)=\begin{bmatrix}-a_{3}(q)\\0_{3}\end{bmatrix}.
 $$
 
@@ -359,7 +359,7 @@ $$
 Columnas en el orden $q_{1},\ldots,q_{6}$; los seis joints son revolutos:
 
 $$
-J_{\mathrm{UR5e}}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)\end{bmatrix}\in\mathbb{R}^{6\times6}.
+J_{U}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)\end{bmatrix}(6\times6).
 $$
 
 ##### Kinova Gen3 — matriz común de los métodos simbólicos
@@ -367,7 +367,7 @@ $$
 Columnas en el orden $q_{1},\ldots,q_{7}$; los siete joints son revolutos:
 
 $$
-J_{\mathrm{Gen3}}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)&C_{7}(q)\end{bmatrix}\in\mathbb{R}^{6\times7}.
+J_{K}(q)=\begin{bmatrix}C_{1}(q)&C_{2}(q)&C_{3}(q)&C_{4}(q)&C_{5}(q)&C_{6}(q)&C_{7}(q)\end{bmatrix}(6\times7).
 $$
 
 La diferenciación directa también da estas columnas: deriva la posición para obtener la velocidad lineal y convierte la derivada de la rotación en velocidad angular física. Si se derivan coordenadas roll-pitch-yaw sin esa conversión, se obtiene un Jacobiano analítico distinto, dependiente de la parametrización. Las diferencias finitas de 4.2 aproximan numéricamente la misma matriz geométrica.
@@ -516,7 +516,7 @@ Para validar, se compara $J(q)\dot q$ con el cambio de tarea obtenido al avanzar
 Para una salida de tarea en coordenadas $f(q)$, una comprobación direccional es
 
 $$
-V_{\mathrm{FD}}(\varepsilon)=\frac{f(q+\varepsilon\dot q)-f(q)}{\varepsilon}.
+V_{FD}(\varepsilon)=\frac{f(q+\varepsilon\dot q)-f(q)}{\varepsilon}.
 $$
 
 Se compara con $J_{A}(q)\dot q$.
