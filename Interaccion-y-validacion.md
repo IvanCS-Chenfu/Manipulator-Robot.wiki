@@ -563,6 +563,20 @@ Además de esa comparación numérica, se verificó el launch en modo servidor s
 
 El SCARA valida además la columna prismática; UR5e y Gen3 ejercitan cadenas completamente revolutas. Para contrastar con las matrices simbólicas del apartado [4.1](Cinematica-y-restricciones#s4-1), se deben igualar base, efector, orden articular y punto de referencia. En particular, la tabla DH1 del UR5e usa un marco base rotado $\pi$ alrededor de $z$ respecto al `base_link` del URDF; sus componentes deben rotarse antes de comparar.
 
+#### Comprobación con Gazebo en ejecución
+
+Además de la validación anterior, se lanzó Gazebo por separado para cada brazo, en modo headless. Se comparó el Jacobiano publicado en `/manipulator/jacobian` con una referencia independiente: diferencias centradas de la cinemática directa calculada desde el URDF, evaluadas en los estados recibidos por `/joint_states`.
+
+El error informado es la mayor diferencia absoluta entre dos entradas correspondientes de ambas matrices, $\max_{i,j}|J_{i,j}-J_{FD,i,j}|$. No es un error de posición del robot ni un porcentaje: mide la discrepancia numérica entre el Jacobiano geométrico publicado y la aproximación por diferencias finitas. Esta última introduce pequeñas diferencias de redondeo y aproximación. Se usó $10^{-3}$ como umbral numérico de aceptación; los tres resultados quedan por debajo.
+
+| Robot | Estado articular observado | Tamaño de $J$ | Error absoluto máximo | Resultado |
+|---|---|---:|---:|---|
+| SCARA RRP | $[0,0,0.245]^T$ (rad, rad, m) | $6\times3$ | $1.0\times10^{-12}$ | Correcto |
+| UR5e | Configuración inicial, próxima a $[0,0,0,0,0,0]^T$ rad | $6\times6$ | $6.851\times10^{-5}$ | Correcto |
+| Kinova Gen3 | Configuración inicial, próxima a $[0,0,0,0,0,0,0]^T$ rad | $6\times7$ | $1.442\times10^{-4}$ | Correcto |
+
+En los tres brazos se recibió el estado del modelo y se publicó una matriz con la dimensión esperada. La prueba confirma la coincidencia numérica en esas configuraciones iniciales; por sí sola no sustituye una batería de pruebas sobre todo el espacio articular.
+
 El número de columnas se obtiene de los joints móviles de la cadena, no del nombre del robot. Por eso los modelos seleccionados producen matrices de $6\times3$ para SCARA RRP, $6\times6$ para UR5e y $6\times7$ para Kinova Gen3.
 
 ### Vídeos de la demostración
