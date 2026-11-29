@@ -570,6 +570,8 @@ La diferenciación numérica aproxima cada columna del Jacobiano mediante pertur
 | [Pinocchio: kinematic algorithms](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/master/doxygen-html/md_doc_a-features_f-kinematic.html) | Salidas de Jacobianos para comparación independiente. |
 | [SymPy: `lambdify`](https://docs.sympy.org/latest/modules/utilities/lambdify.html) | Evaluación numérica con NumPy de la transformación simbólica del MCD. |
 
+**TODO — Gráfica del error frente al paso:** barrer pasos articulares adecuados a las unidades de cada joint y comparar las diferencias hacia delante y centradas con el Jacobiano geométrico de referencia en SCARA RRP, UR5e y Kinova Gen3. Mostrar por separado los errores lineales y angulares para ilustrar el compromiso entre truncamiento y redondeo, y justificar la elección del paso.
+
 ## <a id="a5"></a>5. Espacio de trabajo, singularidades, redundancia y restricciones
 
 **Pregunta que responde:** ¿qué poses y movimientos son realmente alcanzables, y cuáles se vuelven difíciles o están prohibidos? La geometría, el rango del Jacobiano, los límites y las colisiones imponen restricciones diferentes.
