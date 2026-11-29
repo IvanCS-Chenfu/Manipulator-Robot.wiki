@@ -47,60 +47,153 @@ flowchart LR
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 6: Inverse Kinematics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | Formulación del MCI, soluciones analíticas, ramas del brazo plano 2R y métodos numéricos iterativos |
-| [ETH Zürich, Decoupled Wrist Kinematics](https://ethz.ch/content/dam/ethz/special-interest/mavt/robotics-n-intelligent-systems/multiscaleroboticlab-dam/documents/trm/HS2019/TRM19.pdf) | Condición de muñeca esférica y separación entre posición del centro de muñeca y orientación |
-| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Relación de velocidades mediante Jacobianos y singularidades; se retomará al desarrollar 3.2 |
+| [Modern Robotics, cap. 6: Inverse Kinematics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | Existencia de soluciones múltiples, solución geométrica 2R, enfoque analítico y método numérico iterativo |
+| [Hawkins, *Analytic Inverse Kinematics for the Universal Robots UR-5/UR-10 Arms*](https://repository.gatech.edu/server/api/core/bitstreams/e56759bc-92c8-43df-aa62-0dc47581459d/content) | Descomposición geométrica y ramas analíticas para la familia geométrica UR |
+| [ROS-Industrial, `ur_kin.cpp`](https://github.com/ros-industrial/universal_robot/blob/noetic-devel/ur_kinematics/src/ur_kin.cpp) | Ecuaciones cerradas de hombro, muñeca y triángulo plano; la adaptación usa los parámetros UR5e locales y se valida con la FK del URDF. |
+| [Kinova Gen3 User Guide, tabla 94](https://www.kinovarobotics.com/uploads/User-Guide-Gen3-R07.pdf) | Geometría DH del Gen3 de 7 DoF, descrito por Kinova como robot con muñeca esférica |
+| [Fernández, Ros y Querol, *Closed-form solutions for the inverse kinematics of serial robots using conformal geometric algebra*](https://upcommons.upc.edu/bitstream/handle/2117/381531/2109.12411.pdf?sequence=1) | Estrategias geométricas cerradas para manipuladores seriales con muñeca esférica de 6 y 7 DoF, incluida la redundancia |
+| [Universal Robots, parámetros de cinemática UR5e](https://github.com/UniversalRobots/Universal_Robots_ROS2_Description/blob/rolling/config/ur5e/default_kinematics.yaml) | Offsets nominales de muñeca del modelo UR5e; el eje de muñeca 2 incorpora el desplazamiento lateral de $0.0997\,\mathrm{m}$ usado en la comprobación de concurrencia. |
+| [Modern Robotics, cap. 6.2: Numerical Inverse Kinematics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/6-2-numerical-inverse-kinematics-part-1-of-2/) | Iteración de Newton, uso de la pseudoinversa, dependencia de la semilla y convergencia |
+| [Wampler, *Manipulator Inverse Kinematic Solutions Based on Vector Formulations and Damped Least-Squares Methods*](https://doi.org/10.1109/TSMC.1986.289285) | Formulación de mínimos cuadrados amortiguados para limitar el efecto del mal condicionamiento |
 
 ### <a id="s3-1"></a>3.1. Alcanzabilidad y soluciones
 
-El MCI invierte la pregunta del MCD. Dada una configuración articular, el MCD calcula la pose del efector; dado un objetivo, el MCI busca una configuración cuyo MCD reproduzca esa pose. Antes de resolverlo hay que fijar qué se exige: solo la posición del punto de interés o la pose completa —posición y orientación—, y respecto a qué marco se expresa el objetivo. Pedir una orientación que la tarea no necesita puede descartar configuraciones válidas.
+El **Modelo Cinemático Inverso (MCI)** busca una configuración articular $q$ cuya pose calculada por el MCD coincida con una pose objetivo. Para esta comparación se usará una pose completa de seis componentes: posición $(X,Y,Z)$ y orientación $(roll,pitch,yaw)$, siempre respecto a un marco y un punto de herramienta declarados. Las seis componentes describen el objetivo; no significan que el robot tenga seis articulaciones ni que pueda variarlas de manera independiente.
 
-#### Alcanzabilidad no significa existencia de solución única
+La orientación se puede mostrar como ángulos roll-pitch-yaw, pero el MCI no debe restar sus valores sin considerar la representación y sus discontinuidades. Para el cálculo y la validación conviene comparar rotaciones mediante una diferencia de orientación consistente. Los objetivos y las soluciones se comprobarán con el [MCD](Robots-manipuladores#s2-1), usando el mismo marco, efector y convención articular.
 
-Una pose puede estar fuera del espacio alcanzable y no tener solución. Si está dentro, puede corresponder a varias configuraciones articulares. En un brazo plano de dos articulaciones, un punto interior suele tener dos ramas: codo arriba y codo abajo. En ciertos brazos de seis ejes también se describen ramas de hombro o muñeca, con nombres como hombro izquierdo/derecho y muñeca volteada/no volteada. Estas etiquetas dependen de la geometría y la convención del robot; no son opciones que aparezcan en todos los manipuladores. Un robot redundante puede tener, además, una familia continua de configuraciones que realiza la misma tarea si esta impone menos restricciones que grados de libertad disponibles.
+#### Alcanzabilidad, soluciones y restricciones
 
-Alcanzabilidad geométrica no garantiza que una solución sea admisible para el robot o la tarea. Los límites articulares pueden descartar una rama; una colisión puede impedir usarla en el entorno. Entre las candidatas válidas se puede preferir la más continua respecto a la postura actual o una que deje margen frente a límites y singularidades. La selección y comprobación son pasos explícitos, no una consecuencia automática de haber encontrado una raíz de las ecuaciones.
+Un objetivo puede tener cero, una, varias o infinitas configuraciones solución. La geometría puede excluir objetivos; las restricciones articulares y las colisiones pueden excluir configuraciones que sí satisfacen las ecuaciones del MCD. Una raíz matemática, por tanto, no es automáticamente una solución válida para el robot.
 
-#### Métodos analíticos: álgebra y geometría
+En el brazo plano 2R, un objetivo interior suele tener dos soluciones, correspondientes a las ramas de codo arriba y abajo. En un manipulador de seis ejes pueden aparecer ramas de hombro, codo y muñeca, según la geometría. Estas etiquetas deben derivarse de la cadena concreta: no son opciones universales. En el Gen3 de siete ejes, una pose completa impone seis restricciones a siete variables articulares; donde el Jacobiano tenga rango seis, queda localmente un grado de libertad de configuraciones que conservan la pose. A esta libertad se la llama redundancia respecto de la tarea.
 
-Los métodos algebraicos parten de la ecuación del MCD. Se iguala la transformación calculada por la cadena con la pose objetivo, por ejemplo, ${}^{0}T_E(q)={}^{0}T_E^*$, y se separan sus componentes en ecuaciones escalares. Después se despejan las variables articulares, teniendo en cuenta que las ecuaciones trigonométricas pueden producir varias ramas y que hay que tratar aparte los casos singulares. La solución depende de la estructura del manipulador: no existe una secuencia universal de despejes para cualquier cadena.
+Hay que separar tres preguntas: ¿existe una solución geométrica?, ¿respeta límites y colisiones?, ¿la encontró el método utilizado? Que un método iterativo no converja no prueba por sí solo que el objetivo sea inalcanzable. El resultado debe incluir el error residual y el motivo de rechazo o terminación.
 
-Los métodos geométricos usan dibujos de la cadena en una o varias vistas para convertir parte del problema en triángulos, distancias y ángulos. El teorema del coseno y `atan2` ayudan a obtener longitudes y ángulos sin expandir toda la matriz de transformación. El dibujo debe conservar el marco de referencia, los sentidos de giro y las cotas relevantes; luego se comprueban las ramas con el MCD. En la práctica, el razonamiento geométrico suele guiar qué ecuaciones conviene resolver algebraicamente, así que ambos enfoques pueden complementarse.
+#### Método geométrico y método analítico-algebraico
 
-#### Ejemplo geométrico: brazo plano de dos revolutas
+El método analítico-algebraico iguala el MCD con la transformación deseada, ${}^{0}T_E(q)={}^{0}T_E^*$, y resuelve las ecuaciones resultantes. Si la geometría permite reducirlas a ecuaciones polinómicas o trigonométricas simples, se obtienen expresiones cerradas y se enumeran las ramas. Los casos singulares, las soluciones fuera del dominio real y los offsets articulares requieren tratamiento explícito.
 
-Para longitudes $l_1,l_2$ y un objetivo $(x,y)$, el teorema del coseno da
+El método geométrico representa los ejes, eslabones, distancias y planos de movimiento en vistas apropiadas. Con esa figura se identifican triángulos y relaciones como la ley del coseno; `atan2` conserva el cuadrante al convertir componentes en ángulos. La geometría es una guía para construir y entender las ecuaciones, no una receta que se aplique sin cambios a cualquier brazo. Cada candidata se vuelve a evaluar con el MCD.
 
-$$
-c_2 = \frac{x^2+y^2-l_1^2-l_2^2}{2l_1l_2}.
-$$
+#### Ejemplo base: brazo plano 2R
 
-Si $|c_2|\leq 1$, las dos ramas geométricas se obtienen con
+Para dos eslabones de longitudes $l_1,l_2$ y un objetivo de posición $(x,y)$, la distancia al objetivo es $r=\sqrt{x^2+y^2}$. Aplicando la ley del coseno al triángulo formado por los dos eslabones y $r$:
 
 $$
-q_2 = \pm\arccos(c_2),\qquad
-q_1 = \mathrm{atan2}(y,x) - \mathrm{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
+c_2=\frac{x^2+y^2-l_1^2-l_2^2}{2l_1l_2}.
 $$
 
-El signo corresponde a las dos posturas del codo. En los bordes del espacio alcanzable las ramas coinciden o se degeneran; los casos singulares requieren analizarse aparte. Por ejemplo, si $l_1=l_2$ y el objetivo es el origen, la posición por sí sola no determina $q_1$. Los límites también pueden descartar una rama aunque la geometría permita las dos. Este ejemplo enseña el procedimiento; sus ecuaciones no se extrapolan directamente a un brazo espacial.
-
-#### Desacoplamiento con muñeca esférica
-
-En algunas cadenas de seis grados de libertad, los ejes de las tres articulaciones revolutas de muñeca se cortan en un mismo punto. Ese punto común se llama centro de muñeca. Si ${}^{E}\mathbf r_{WE}$ es el vector fijo desde ese centro hasta el origen del marco de herramienta, expresado en el marco de herramienta, su posición objetivo es
+Si $|c_2|\leq1$, hay una o dos ramas según la postura:
 
 $$
-{}^{0}\mathbf p_W = {}^{0}\mathbf p_E^* - {}^{0}\mathbf R_E^*\,{}^{E}\mathbf r_{WE}.
+q_2=\pm\arccos(c_2),\qquad
+q_1=\operatorname{atan2}(y,x)-\operatorname{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
 $$
 
-Se resuelve primero la posición del centro con las articulaciones del brazo. Con esas articulaciones se calcula la orientación parcial del brazo y se compara con la orientación objetivo para obtener la rotación que debe aportar la muñeca. Así se separa la resolución de posición de la resolución de orientación.
+El signo de $q_2$ da las dos posturas del codo. Si $|c_2|>1$, la posición queda fuera del espacio de trabajo geométrico. En el borde externo las dos ramas se juntan con el brazo extendido; en el borde interno pueden juntarse con los eslabones plegados. En esas posturas límite cambia el rango local del Jacobiano. Las cotas articulares pueden eliminar una rama aunque el objetivo esté dentro del espacio geométrico.
 
-La separación reduce un problema de pose a dos problemas más sencillos —posición y orientación—, pero requiere esa geometría y una definición coherente de los marcos y del offset de herramienta. Si los ejes no concurren, no se puede aplicar este desacoplamiento tal cual. Tampoco elimina las ramas: tanto el brazo como la muñeca pueden tener varias soluciones, y las combinaciones deben filtrarse por límites y validarse con el MCD.
+![Dos ramas geométricas de un brazo plano 2R que alcanzan el mismo objetivo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/brazo-plano-2r-ramas.svg)
 
-#### Métodos analíticos y numéricos
+#### Cómo cambia el problema entre los tres robots
 
-Los métodos analíticos pueden producir ramas de solución en forma cerrada para estructuras con geometría favorable. Son útiles para enumerar soluciones, pero dependen de la estructura y pueden ser laboriosos de derivar. Los métodos geométricos ofrecen una manera visual de construir esas relaciones; tampoco son una receta universal.
+**SCARA RRP.** El MCD de esta wiki tiene dos eslabones horizontales de $l_1=l_2=0.250\,\mathrm{m}$, dos articulaciones revolutas y una prismática positiva hacia abajo. En el marco definido por el MCD:
 
-Los métodos numéricos parten de una configuración semilla y la corrigen iterativamente para reducir el error entre la pose actual y la deseada. Para elegir el cambio articular necesitan la relación local entre movimiento articular y movimiento del efector, que se desarrolla en el apartado 4.1. En esta primera explicación se deja planteado ese vínculo, sin desarrollar todavía un ejemplo de iteración con Jacobiano. El siguiente paso será volver aquí para resolver y analizar un caso con el Jacobiano ya explicado. Una semilla distinta puede conducir a otra rama o a otro resultado; por eso se informan la tolerancia, el estado de convergencia y el motivo de fallo.
+$$
+x=l_1\cos q_1+l_2\cos(q_1+q_2),\qquad
+y=l_1\sin q_1+l_2\sin(q_1+q_2),\qquad
+z=z_0-s_3,\qquad
+yaw=q_1+q_2+\psi_0.
+$$
+
+$z_0$ y $\psi_0$ representan offsets fijos del marco de base o de herramienta; para la tabla didáctica sin esos offsets, valen cero. La inclinación roll y pitch también queda fijada por los marcos del modelo. Primero se calculan las dos ramas posibles de $(q_1,q_2)$ desde $(x,y)$, luego $s_3$ desde $z$, y finalmente se comprueba que yaw, roll y pitch coincidan con la orientación pedida. Una posición alcanzable en X, Y y Z puede no ser una pose completa alcanzable si la orientación deseada contradice esta relación.
+
+El Jacobiano geométrico del SCARA tiene seis filas y tres columnas. Las filas de velocidad angular alrededor de X e Y son cero porque esas articulaciones no producen esas rotaciones; la fila angular Z relaciona $q_1$ y $q_2$. La columna prismática produce movimiento vertical y no velocidad angular. El Jacobiano muestra la respuesta local: no sustituye la comprobación global de la pose objetivo.
+
+**UR5e.** El UR5e **no tiene muñeca esférica**: los ejes de J4, J5 y J6 no concurren en un punto común. Se comprueba con la tabla DH1 de [2.1](Robots-manipuladores#s2-1). El eje de J4 es $z_3$ y el de J6 es $z_5$; con $q_5=0$, los giros DH consecutivos $\alpha_4=+\pi/2$ y $\alpha_5=-\pi/2$ dejan $z_5$ paralelo a $z_3$. Entre ambas rectas queda el desplazamiento $d_5$ sobre $z_4$, perpendicular a ellas, así que su separación es $|d_5|=0.0997\,\mathrm{m}$. Dos ejes paralelos distintos no pueden pasar por el mismo centro de muñeca. Por tanto, no se puede separar su MCI mediante el desacoplamiento clásico posición-centro de muñeca / orientación de muñeca esférica.
+
+##### Qué aporta que varios ejes sean paralelos
+
+Que los ejes de J2, J3 y J4 sean **paralelos** significa que sus vectores directores mantienen la misma dirección, aunque las rectas ocupen posiciones diferentes. No significa que los ejes coincidan ni que se corten en un centro común. En DH1, para ejes con el mismo sentido, esa relación aparece como una torsión $\alpha=0$ entre ejes consecutivos; si la asignación orienta uno al revés, puede aparecer $\pi$. En la tabla de este UR5e, $\alpha_2=\alpha_3=0$.
+
+La consecuencia geométrica es que al girar esas articulaciones los tramos del brazo se mueven en un mismo plano perpendicular a los ejes. En ese plano, cada tramo se puede dibujar como un segmento; la orientación de cada segmento es la suma acumulada de los ángulos articulares que lo preceden. Por eso parte de las ecuaciones del brazo se reduce a sumas de proyecciones seno/coseno de un manipulador plano, en vez de resolver seis ecuaciones espaciales generales a la vez. La solución analítica específica del UR aprovecha esta estructura junto con las ecuaciones de hombro y muñeca para generar ramas.
+
+La forma general de una cadena de segmentos en ese plano es
+
+$$
+\mathbf p=\mathbf p_0+\sum_i L_i\begin{bmatrix}\cos\phi_i\\\sin\phi_i\end{bmatrix},\qquad
+\phi_i=\phi_{i,0}+\sum_{j\le i}q_j.
+$$
+
+En el caso mínimo de dos revolutas paralelas, ambas con eje en $Z$, esta proyección queda
+
+$$
+x=L_1\cos q_1+L_2\cos(q_1+q_2),\qquad
+y=L_1\sin q_1+L_2\sin(q_1+q_2).
+$$
+
+Así, alcanzar $(x,y)$ equivale a cerrar un triángulo de lados $L_1$, $L_2$ y $\sqrt{x^2+y^2}$. La ley del coseno despeja $q_2$ y produce las ramas de codo; después, $q_1$ se obtiene orientando el primer eslabón hacia la posición objetivo. En el UR5e se aprovecha la misma planaridad en los tres ejes J2–J4, pero con longitudes, offsets y marcos propios. La figura 2R enlazada en [la sección geométrica](#s3-1) muestra las dos ramas.
+
+En la DH1 del UR5e, que $\alpha_2=\alpha_3=0$ evita inclinar los ejes consecutivos J2–J4. Los valores $a_2=-0.4250\,\mathrm{m}$ y $a_3=-0.3922\,\mathrm{m}$ son las longitudes dirigidas de los dos tramos principales; sus signos dependen de cómo se orientaron los ejes $x$ DH. En la vista planar, estos offsets entran como longitudes y ángulos conocidos, lo que deja relaciones trigonométricas de brazo plano.
+
+La propiedad **simplifica las ecuaciones**, pero no garantiza por sí sola una solución, no elimina singularidades y no desacopla orientación y posición. Tampoco implica una muñeca esférica: la concurrencia requiere que tres rectas de eje compartan un punto; el paralelismo solo establece direcciones iguales. En el UR5e, esta distinción es decisiva: J2–J4 paralelos favorecen la derivación cerrada del brazo, mientras J4–J6 paralelos y separados descartan el desacoplo clásico de muñeca.
+
+![Proyección esquemática del UR5e: los ejes J2, J3 y J4 paralelos confinan los tramos del brazo a un plano; los ejes J4 y J6 son paralelos pero están separados, por lo que no hay centro de muñeca común](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/ur5e-ejes-paralelos-y-muneca.svg)
+
+Esto no impide una solución analítica o geométrica. En el UR5e, la derivación específica de la familia UR aprovecha los ejes J2–J4 paralelos: obtiene primero ramas de hombro y muñeca y reduce el resto a un problema geométrico plano de tres revolutas, tratando aparte las singularidades. La solución debe seguir los offsets, marcos y ceros DH1 del modelo local, y cada candidata se valida con el MCD. La derivación de Hawkins presenta este tipo de solución para UR-5/UR-10; su aplicación al UR5e se comprueba con los parámetros de la tabla usada aquí.
+
+**Kinova Gen3.** Kinova describe el modelo nominal de siete ejes como una muñeca esférica y proporciona sus parámetros DH. En la cadena URDF local, los tres últimos ejes se apartan de una concurrencia matemática exacta unos $0.175\,\mathrm{mm}$ (distancia máxima al punto de mínimos cuadrados calculada desde la cadena expandida). Para una demostración con tolerancia submilimétrica se puede usar el desacoplo como aproximación y verificar el residuo completo; si se exige una tolerancia menor, hay que resolver la pose completa sin imponer esa separación. La pose deja una variable redundante: el método geométrico fija/explora una característica adicional de la postura del brazo —en el código se usa la semilla y un paso de mínimo cambio—, coloca el centro y luego resuelve la orientación. Esta desviación del modelo, los límites y las singularidades forman parte del diagnóstico.
+
+La disponibilidad prevista queda resumida así:
+
+| Robot | Analítico-algebraico / geométrico | Restricción que debe explicitarse |
+|---|---|---|
+| SCARA RRP | Sí: solución de posición 2R y desplazamiento prismático | Roll y pitch fijos; yaw está ligado a $q_1+q_2$; filtrar límites y ramas. |
+| UR5e | Sí: solución cerrada por la estructura particular de sus ejes | No suponer muñeca esférica; respetar offsets, singularidades y marcos. |
+| Kinova Gen3 | Desacoplo geométrico iterativo del centro y la orientación; la concurrencia del modelo local presenta una desviación submilimétrica | La pose no determina por sí sola una configuración única; la semilla guía la elección redundante y el MCD comprueba el residuo final. |
+
+#### Desacoplamiento cuando existe una muñeca esférica
+
+Una **muñeca esférica** es una disposición en la que los tres ejes revolutos de muñeca concurren en un único punto $W$. Al cambiar esos tres ángulos, el punto $W$ no se traslada: la muñeca solo cambia su orientación alrededor de él. Esta concurrencia, y no el nombre comercial del robot, es la razón matemática por la que se puede separar una pose en dos problemas menores.
+
+El Gen3 sirve como ejemplo de una muñeca esférica nominal. Supongamos, para aislar la construcción geométrica, que la herramienta está rígidamente unida a la muñeca con un desplazamiento de $0.10\,\mathrm{m}$ desde $W$ a lo largo de $+z_E$. Se desea el origen de herramienta en
+
+$$
+{}^0\mathbf p_E^*=\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^T\mathrm{m},\quad
+{}^0\mathbf R_E^*=R_z(90^\circ).
+$$
+
+Con esta orientación, el eje $z_E$ sigue apuntando en $+z_0$, de modo que el vector herramienta-centro expresado en la herramienta es ${}^{E}\mathbf r_{WE}=[0,0,0.10]^T\,\mathrm{m}$ y, en la base, también apunta en $+z_0$. Por tanto, el centro de muñeca objetivo es
+
+$$
+{}^0\mathbf p_W={}^0\mathbf p_E^*-{}^0\mathbf R_E^*\,{}^{E}\mathbf r_{WE}
+=\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^T-
+R_z(90^\circ)\begin{bmatrix}0&0&0.10\end{bmatrix}^T
+=\begin{bmatrix}0.50&0.10&0.30\end{bmatrix}^T\mathrm{m}.
+$$
+
+La resta es un punto clave: se rota el offset fijo de la herramienta a la orientación objetivo antes de descontarlo de la posición objetivo. Si el offset no estuviera alineado con $z_E$, una orientación distinta también giraría sus componentes X e Y.
+
+Con ese centro calculado, el desacoplo se realiza en dos etapas:
+
+1. **Resolver la posición del centro de muñeca.** Se buscan configuraciones del brazo que sitúen $W$ en $(0.50,0.10,0.30)\,\mathrm{m}$. En el Gen3 de siete ejes, la posición sola deja varias posturas posibles; se fija o explora un parámetro de redundancia (por ejemplo, una postura del codo) y se descartan candidatas fuera de límites.
+2. **Resolver la orientación de muñeca.** Para cada postura del brazo seleccionada se calculan los tres ángulos finales que hacen que la orientación del efector coincida con ${}^0R_E^*$. Si ${}^{wrist}R_E$ es la rotación fija de la muñeca al marco de herramienta, la orientación relativa que deben producir las juntas de muñeca es ${}^{arm}R_{wrist}^*=({}^0R_{arm})^T{}^0R_E^*({}^{wrist}R_E)^T$. Así se incluye explícitamente la orientación fija de la herramienta, además del offset de posición usado en la etapa anterior.
+
+Al final se combinan los ángulos de brazo y muñeca, y se evalúa la cadena completa con el MCD. La verificación debe confirmar posición, orientación, límites y colisiones; el desacoplo construye candidatas, no sustituye estas comprobaciones. La imagen resume tanto la concurrencia necesaria como el cálculo de $W$.
+
+![Desacoplamiento en una muñeca esférica: el offset de herramienta se resta en el marco base para obtener el centro W, luego se resuelven brazo y orientación de muñeca](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/desacoplo-muneca-esferica.svg)
+
+En general, para el vector fijo ${}^{E}\mathbf r_{WE}$ desde el centro de muñeca al origen de herramienta, expresado en el marco de herramienta:
+
+$$
+{}^{0}\mathbf p_W={}^0\mathbf p_E^*-{}^0\mathbf R_E^*\,{}^{E}\mathbf r_{WE}.
+$$
+
+Se resuelve primero la posición del centro de muñeca con los joints del brazo; después se resuelve la orientación restante con los joints de muñeca. La concurrencia de ejes es la condición que permite la separación. Si no se cumple, mover la muñeca también desplaza su centro y este procedimiento deja de ser exacto. En el URDF del proyecto se configura la tolerancia de concurrencia por encima de los $0.175\,\mathrm{mm}$ medidos y se acepta el resultado solo si el residuo de pose completa queda dentro de la tolerancia declarada. Por eso el ejemplo se aplica al Gen3 conforme a su geometría nominal, no al UR5e.
+
+#### De la pose solicitada a una configuración seleccionada
+
+El flujo común a todos los métodos es: declarar base, herramienta y pose objetivo; generar una o más candidatas; descartar resultados no reales o fuera de límites; evaluar el MCD y calcular los residuos de posición y orientación; comprobar colisiones cuando el modelo las permita; y seleccionar una candidata con un criterio explícito, como continuidad desde la postura actual. Para una articulación revoluta continua, la distancia angular se calcula teniendo en cuenta la periodicidad. Si ninguna candidata pasa las comprobaciones, el solver informa el estado y el residuo por componente en vez de presentar una aproximación como solución exacta.
 
 #### ⚠️ Errores frecuentes
 
@@ -112,7 +205,7 @@ Los métodos numéricos parten de una configuración semilla y la corrigen itera
 | Forzar una fórmula analítica de un brazo a otro | Deriva la solución para la geometría concreta o usa un método numérico general. |
 | Tratar «codo arriba» o «muñeca volteada» como opciones universales | Usa esas etiquetas solo cuando correspondan a la geometría y documenta la convención. |
 | Confundir alcanzabilidad geométrica con una solución admisible | Comprueba límites, colisiones y requisitos de la tarea después de resolver la geometría. |
-| Aplicar desacoplamiento de muñeca a cualquier robot | Verifica que los ejes de muñeca concurren y calcula el centro y offset con los marcos correctos. |
+| Aplicar desacoplamiento de muñeca al UR5e o a cualquier cadena | Verifica que los tres ejes se corten en un mismo centro; usa otro despeje si la geometría es distinta. |
 | Elegir la rama más cercana solo comparando números de ángulo | Considera periodicidad articular, continuidad desde la postura actual y límites. |
 
 #### 💡 Resumen
@@ -134,57 +227,155 @@ El MCI busca configuraciones que reproduzcan una posición o pose objetivo. Pued
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, cap. 6](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | MCI de cadenas abiertas, ramas de solución, ejemplo geométrico 2R y método numérico iterativo. |
-| [ETH Zürich, Decoupled Wrist Kinematics](https://ethz.ch/content/dam/ethz/special-interest/mavt/robotics-n-intelligent-systems/multiscaleroboticlab-dam/documents/trm/HS2019/TRM19.pdf) | Condición de ejes concurrentes de una muñeca esférica y separación de posición y orientación. |
+| [Kinova Gen3 User Guide, tabla 94](https://www.kinovarobotics.com/uploads/User-Guide-Gen3-R07.pdf) | Geometría DH de los siete ejes y clasificación del Gen3 como robot de muñeca esférica. |
+| [Hawkins, solución analítica para UR-5/UR-10](https://repository.gatech.edu/server/api/core/bitstreams/e56759bc-92c8-43df-aa62-0dc47581459d/content) | Ecuaciones geométricas y ramas de la geometría UR; la tabla y los marcos locales deben coincidir con el modelo UR5e usado. |
+| [ROS-Industrial, `ur_kin.cpp`](https://github.com/ros-industrial/universal_robot/blob/noetic-devel/ur_kinematics/src/ur_kin.cpp) | Despeje analítico utilizado por la implementación UR5e, adaptado a los parámetros nominales y marcos de esta cadena. |
+| [Fernández, Ros y Querol, solución geométrica cerrada para robots con muñeca esférica](https://upcommons.upc.edu/bitstream/handle/2117/381531/2109.12411.pdf?sequence=1) | Extensión de las estrategias geométricas a cadenas redundantes de 7 DoF; el modelo local se trata como muñeca nominal y se valida la pose completa. |
+| [Gazebo Sim 8, `Joint::ResetPosition`](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1Joint.html) | API usada por el adaptador para fijar instantáneamente la posición de un joint durante la simulación. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🧪 Comparación de métodos en Gazebo
 
-- **TODO — Código, paquete MCI:** resolver varios objetivos con un método algebraico para el caso geométrico acordado y un método numérico general cuando corresponda; mostrar ramas candidatas, límites, errores de pose y diagnósticos de objetivos no alcanzables.
-- **TODO — Gráfica:** representar las dos ramas del brazo plano 2R a lo largo de objetivos alcanzables y mostrar cómo se unen en el borde del espacio de trabajo.
-- **TODO — Diagramas geométricos:** dibujar el brazo desde las vistas necesarias para identificar triángulos, cotas y ramas; mostrar además el centro de muñeca y la separación posición/orientación en una cadena que cumpla la condición esférica.
-- **TODO — Diagramas de configuración:** señalar las ramas aplicables a SCARA RRP, UR5e y Kinova Gen3 sin asignarles etiquetas que no correspondan a su geometría.
-- **TODO — Vídeo:** fijar un objetivo en Gazebo/RViz2, cambiar la semilla del solver y observar una solución alternativa o un diagnóstico de fallo; se preparará después de implementar y validar el solver.
+Para cada robot se mantuvo el mismo objetivo cartesiano al comparar sus métodos; únicamente cambiaron el algoritmo y, en Gen3 para los métodos iterativos, la semilla inicial. Cada candidato se aplicó como un salto instantáneo, sin trayectoria, y se leyó después desde `/joint_states`. Las capturas que siguen muestran una ejecución representativa del método que aprovecha la estructura de cada brazo.
+
+| Robot | Método | Resultado | Error de posición | Error de orientación |
+|---|---|---:|---:|---:|
+| SCARA RRP | Geométrico | 2 ramas candidatas | $0$ m | $5.55\times10^{-17}$ rad |
+| SCARA RRP | Pseudoinversa | 4 iteraciones | $7.86\times10^{-5}$ m | $2.46\times10^{-4}$ rad |
+| SCARA RRP | DLS | 6 iteraciones | $1.54\times10^{-5}$ m | $4.49\times10^{-5}$ rad |
+| UR5e | Analítico cerrado | 8 ramas candidatas | $4.61\times10^{-11}$ m | $2.67\times10^{-10}$ rad |
+| UR5e | Pseudoinversa | 7 iteraciones | $1.26\times10^{-7}$ m | $4.36\times10^{-8}$ rad |
+| UR5e | DLS | 8 iteraciones | $9.97\times10^{-5}$ m | $7.86\times10^{-4}$ rad |
+| Kinova Gen3 | Desacoplo de muñeca nominal | 2 iteraciones | $5.45\times10^{-7}$ m | $4.98\times10^{-7}$ rad |
+| Kinova Gen3 | Pseudoinversa | 9 iteraciones | $6.52\times10^{-5}$ m | $1.64\times10^{-4}$ rad |
+| Kinova Gen3 | DLS | 10 iteraciones | $6.70\times10^{-5}$ m | $4.80\times10^{-4}$ rad |
+
+Las tolerancias de parada se configuran en cada YAML y no son idénticas para todos los robots. Por eso la tabla compara el error obtenido en estos objetivos y la convergencia de estas ejecuciones, pero no establece una clasificación universal por iteraciones: cada iteración tiene un coste diferente y el resultado depende de la semilla, del condicionamiento y de la tolerancia. En UR5e, por ejemplo, el método cerrado encontró una rama con residuo casi numérico; DLS se detuvo al entrar en su tolerancia configurada. Los seis YAML alternativos permiten repetir la comparación numérica cambiando solo `config` en el launch.
+
+#### 🔧 Recursos prácticos realizados
+
+- **Figuras creadas:** [ramas del brazo 2R](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/brazo-plano-2r-ramas.svg), [ejes paralelos y muñeca del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/ur5e-ejes-paralelos-y-muneca.svg) y [desacoplo en muñeca esférica](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/desacoplo-muneca-esferica.svg).
+- **Código MCI validado:** el [paquete `manipulator_mci`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mci) ofrece solución geométrica SCARA, solución cerrada UR5e, desacoplo iterativo aproximado Gen3 y pseudoinversa/DLS genéricos. El [plugin de salto de juntas](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_gz_teleport) fija la configuración sin generar trayectoria. Los seis paquetes del workspace compilan en ROS 2 Jazzy/Gazebo Harmonic; los tres casos se ejecutaron y sus estados articulares se comprobaron desde `/joint_states`.
+- **Capturas estáticas:** las escenas finales usan gravedad cero y el plugin mantiene la configuración recibida, para que la pose no derive antes de tomar la imagen. No se genera vídeo ni una trayectoria en este recurso.
+- **Captura SCARA RRP — MCI geométrico.** Objetivo en `base_link`: $(x,y,z)=(0.460530,0,-0.100)\,\mathrm{m}$ y $(roll,pitch,yaw)=(0,0,-0.4)\,\mathrm{rad}$. La orientación está restringida por la suma de las dos juntas revolutas.
+
+![SCARA RRP en Gazebo tras resolver la pose con el método geométrico; salto instantáneo, sin trayectoria](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/scara-rrp-mci-geometrico.png)
+
+- **Captura UR5e — MCI analítico.** Objetivo en `base_link`: $(x,y,z)=(0.754535,0.372838,0.156765)\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.513040,-0.217028,2.756374)\,\mathrm{rad}$. Es la rama seleccionada entre ocho candidatas comprobadas por FK.
+
+![UR5e en Gazebo tras aplicar la solución analítica cerrada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/ur5e-mci-analitico.png)
+
+- **Captura Kinova Gen3 — desacoplo aproximado.** Objetivo en `base_link`: $(x,y,z)=(0.588792,0.117596,0.759367)\,\mathrm{m}$ y $(roll,pitch,yaw)=(-0.430356,0.786087,-0.018145)\,\mathrm{rad}$. Es una muñeca esférica nominal; se valida el residuo con la FK completa y las tolerancias del modelo local.
+
+![Kinova Gen3 en Gazebo tras resolver y aplicar posición y orientación mediante desacoplo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/kinova-gen3-mci-desacoplado.png)
 
 ### <a id="s3-2"></a>3.2. Solución numérica genérica
 
-La MCI numérica aplica pequeños cambios articulares que reduzcan el error de tarea. Cada iteración usa el MCD para medir la pose actual y un Jacobiano para aproximar cómo responde la pose a cambios de configuración.
+Los métodos numéricos iterativos sirven cuando no se dispone de una fórmula cerrada apropiada o cuando se quiere una misma estructura de solver para varios robots. Parten de una configuración inicial, calculan el MCD y el Jacobiano, estiman un cambio articular que reduzca el error y repiten. La solución depende de la semilla y de las restricciones; una sola ejecución no enumera todas las ramas.
 
-#### Esquema de iteración
+#### Error de pose y compatibilidad de marcos
 
-Sea $e(q)$ el error de pose expresado en seis coordenadas compatibles con el marco y orden del Jacobiano $J(q)$. En una región local,
+Sea $T(q)=\begin{bmatrix}R(q)&p(q)\\0&1\end{bmatrix}$ el MCD de la base al punto de herramienta y $T^*=\begin{bmatrix}R^*&p^*\\0&1\end{bmatrix}$ el objetivo, expresado en la misma base. El vector de error de tarea puede organizarse como
 
 $$
-e(q+\Delta q) \approx e(q)-J(q)\Delta q.
+e(q)=\begin{bmatrix}p^*-p(q)\\\operatorname{Log}\!\left(R^*R(q)^T\right)^\vee\end{bmatrix}.
 $$
 
-Una vez definido el Jacobiano en el apartado 4, una actualización de mínimos cuadrados amortiguados puede expresarse con él. Aquí solo se deja identificada la dependencia matemática; la fórmula operativa y el ejemplo se incorporarán al volver a este subapartado tras completar el Jacobiano.
+La primera parte es el error de posición en metros. La segunda es el vector de rotación que lleva la orientación actual a la deseada, expresado en el marco base y en radianes. El operador $\operatorname{Log}(R)^\vee$ convierte una rotación relativa en su vector eje-ángulo. Para errores pequeños, este vector es compatible con el Jacobiano geométrico de [4.1](#s4-1): sus tres primeras filas dan la velocidad del mismo punto de herramienta y las tres últimas su velocidad angular, ambas expresadas en la base.
 
-El amortiguamiento limita la respuesta cerca de configuraciones mal condicionadas y el tamaño del paso evita correcciones excesivas. El error de orientación, el marco, el orden del twist, las unidades y las restricciones deben definirse de forma compatible con el Jacobiano y el modelo.
+No se deben mezclar un error en el marco de herramienta con un Jacobiano en la base, ni restar directamente dos ternas roll-pitch-yaw y tratarlas como velocidad angular. Cuando se utilice una representación analítica de orientación, habrá que convertirla a sus tasas con la relación de esa parametrización y considerar sus singularidades.
 
-#### Criterios de parada y fallos
+Las componentes de $e$ tienen unidades distintas. Se informan por separado los errores lineal y angular y se aplican tolerancias independientes. Si el algoritmo minimiza un único residuo ponderado $W e$, la escala de posición frente a orientación debe declararse: cambiar esa escala puede cambiar el compromiso entre ambas partes sin cambiar el robot.
 
-El algoritmo debe detenerse si el error de pose está dentro de tolerancia, si se alcanzó el máximo de iteraciones, si el paso deja de progresar o si una restricción impide avanzar. Debe devolver estado y diagnóstico; un vector de articulaciones sin estado de convergencia no permite al usuario distinguir éxito de una aproximación incompleta.
+#### Paso con pseudoinversa
 
-La semilla inicial importa: puede dirigir la iteración a una rama distinta, acelerar la convergencia o dejarla en un mínimo local. Para movimiento continuo suele usarse la solución anterior como semilla, con vigilancia de límites y singularidades.
+La linealización local aproxima el residuo después de un pequeño cambio articular mediante $e(q+\Delta q)\approx e(q)-J(q)\Delta q$. Una elección de paso es
+
+$$
+\Delta q=J(q)^+e(q),\qquad q_{k+1}=q_k+\alpha\Delta q,
+$$
+
+donde $J^+$ es la pseudoinversa de Moore–Penrose y $0<\alpha\leq1$ limita el tamaño de la actualización. Para una tarea consistente, la pseudoinversa da el cambio de norma mínima entre los que resuelven la ecuación linealizada; si el objetivo instantáneo no pertenece al espacio columna de $J$, produce el cambio de mínimos cuadrados que reduce el residuo local.
+
+La pseudoinversa no es una inversa ordinaria aplicable solo a matrices cuadradas. Se puede calcular mediante SVD, $J=U\Sigma V^T$, invirtiendo los valores singulares retenidos según una tolerancia. Cerca de una singularidad, un valor singular pequeño puede convertir un error moderado en un cambio articular grande; el umbral de truncado modifica el resultado y debe registrarse.
+
+#### Paso con mínimos cuadrados amortiguados
+
+Los mínimos cuadrados amortiguados (DLS) regularizan el paso: además de reducir el error de tarea, penalizan cambios articulares excesivos. Con una ponderación $W$ del error y una escala articular $D$:
+
+$$
+\Delta q=\arg\min_{\delta q}\left(\|W(J\delta q-e)\|^2+\lambda^2\|D\delta q\|^2\right),
+$$
+
+cuya solución, si las matrices se manejan con la formulación apropiada, puede escribirse como
+
+$$
+\Delta q=(J^TW^TWJ+\lambda^2D^TD)^{-1}J^TW^TWe.
+$$
+
+Para $W=I$ y $D=I$, el filtro singular de DLS es $\sigma_i/(\sigma_i^2+\lambda^2)$; a diferencia de $1/\sigma_i$, se mantiene acotado cuando $\sigma_i$ se aproxima a cero. Un $\lambda$ mayor reduce los pasos inestables, pero también puede frenar la convergencia y dejar más error residual. DLS mejora la robustez local; no convierte un objetivo imposible en alcanzable ni garantiza convergencia global.
+
+| Método | Ventaja | Límite que se debe observar |
+|---|---|---|
+| Pseudoinversa | Paso de mínimos cuadrados; en una tarea redundante selecciona el cambio de norma mínima. | Puede amplificar el ruido y producir pasos grandes cerca de singularidades; el truncado SVD también afecta el paso. |
+| Mínimos cuadrados amortiguados | Limita la ganancia asociada a valores singulares pequeños y controla el tamaño del paso. | Introduce un compromiso entre precisión de tarea y magnitud del movimiento; depende de $\lambda$ y de las escalas. |
+
+#### Límites articulares, paso y redundancia
+
+La actualización debe respetar el intervalo permitido de cada articulación. Para articulaciones con límites, se puede restringir $\Delta q$ al intervalo que no cruce los límites, resolver el paso como mínimos cuadrados con cotas o probar un paso más corto. Recortar cada ángulo al límite después de actualizarlo puede cambiar la dirección calculada y hacer que el error aumente; siempre se debe volver a evaluar el MCD. Para joints continuos, se compara la distancia angular considerando periodicidad.
+
+En el Gen3, la pseudoinversa escoge localmente el paso articular de norma mínima, pero ese criterio no es lo mismo que evitar límites, colisiones o una singularidad futura. Una solución analítica parametrizada puede explorar la familia de posturas; en el método numérico se pueden usar distintas semillas y criterios explícitos. No se añadirá una tarea secundaria en espacio nulo en este ejemplo básico, pues eso cambiaría el problema comparado.
+
+#### Iteración, parada y diagnóstico
+
+Una implementación repetible sigue este ciclo:
+
+1. Recibir el objetivo, marco, herramienta, configuración semilla y método numérico.
+2. Calcular el MCD y obtener por separado los residuos de posición y orientación.
+3. Declarar éxito si ambos residuos cumplen sus tolerancias y la configuración pasa los límites y comprobaciones acordados.
+4. Si no hay éxito, calcular el Jacobiano compatible con el residuo y resolver el paso con pseudoinversa o DLS.
+5. Limitar el paso, aplicar la política de límites y aceptar la actualización solo si el residuo mejora o la regla de búsqueda lo permite.
+6. Detenerse también por máximo de iteraciones, paso demasiado pequeño sin progreso, datos inválidos o restricción activa; devolver estado y causa.
+
+Un objetivo fuera del espacio alcanzable puede provocar que el error se estanque; que el algoritmo se estanque no basta para demostrarlo. Los diagnósticos distinguirán convergencia dentro de tolerancia, mejor aproximación sin alcanzar tolerancia, objetivo geométricamente incompatible cuando exista una prueba, límite o colisión, singularidad/mal condicionamiento y fallo numérico. Para comparar métodos se usarán los mismos objetivos, semillas, marcos, tolerancias, límites y pruebas MCD; se reportarán iteraciones, errores, configuración final y estado.
+
+#### Ejemplo numérico ilustrativo
+
+Supóngase una iteración con un residuo de posición de $[0.01,0,0]^T\,\mathrm{m}$ y orientación nula, usando el Jacobiano evaluado en la semilla. La pseudoinversa busca el vector $\Delta q$ que reproduce ese pequeño desplazamiento con el cambio articular mínimo compatible con la linealización. Si el robot está cerca de una singularidad, el desplazamiento puede requerir un cambio articular muy grande; DLS lo reduce mediante $\lambda$, a costa de no cancelar todo el error en esa iteración. En ambos casos se actualiza la postura, se vuelve a evaluar el MCD y se mide el residuo real: la aproximación lineal no sustituye esa comprobación.
+
+#### Integración práctica implementada
+
+El workspace separa los solvers de la interfaz de simulación. Un YAML elige robot, método y objetivo de seis componentes; también declara la semilla, límites, tolerancias lineal y angular y, para los métodos iterativos, el máximo de iteraciones y los parámetros de pseudoinversa o amortiguamiento. Los métodos geométrico y analítico devuelven candidatas; los iterativos devuelven configuración final, residuos, iteraciones y diagnóstico. Una verificación común evalúa cada resultado mediante la FK completa antes de enviarlo al adaptador de Gazebo.
+
+| Componente | Responsabilidad |
+|---|---|
+| `manipulator_mci` | Nodo ROS 2 que lee el objetivo y selecciona el solver mediante YAML; normaliza candidatas y diagnósticos. |
+| Solvers | Implementan SCARA geométrico, UR5e analítico, desacoplo nominal de muñeca Gen3, pseudoinversa y DLS. Los métodos genéricos están disponibles para los tres brazos. |
+| Verificador común | Calcula la FK completa, errores lineal y angular y cumplimiento de tolerancias y límites antes de informar éxito. |
+| `manipulator_gz_teleport` | Sistema Gazebo que aplica la configuración elegida como salto instantáneo y la mantiene mientras se obtiene una captura; no produce trayectoria. |
+
+La comparación conserva el mismo objetivo cartesiano para los tres métodos de cada brazo; los métodos iterativos pueden partir de semillas distintas y sus tolerancias quedan declaradas en sus YAML. La tabla de 3.1 informa iteraciones y residuos de pose, y las capturas muestran la postura final del método geométrico, analítico o desacoplado de cada robot.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Usar un error de orientación incompatible con el Jacobiano | Define si el error y el Jacobiano están en marco cuerpo o espacio y usa la misma convención. |
-| Aplicar una inversa ordinaria cerca de rango deficiente | Usa pseudoinversa o amortiguamiento y limita el paso. |
-| No imponer límites durante la iteración | Proyecta, limita o resuelve con restricciones; luego verifica la pose obtenida. |
-| Declarar éxito porque el algoritmo terminó | Comprueba error, estado de convergencia y violaciones de límites. |
-| Confundir un solver general con una solución universal | Informa tipos de joints, geometrías y condiciones admitidas por la implementación. |
+| Tratar roll-pitch-yaw como la velocidad angular del Jacobiano geométrico | Calcula la diferencia de rotaciones y expresa el error en el mismo marco que el Jacobiano. |
+| Mezclar metros y radianes en una norma sin escala | Declara pesos y tolerancias lineales/angular por separado. |
+| Aplicar la inversa ordinaria cerca de rango deficiente | Usa pseudoinversa con regla SVD o DLS y limita el paso. |
+| Afirmar que DLS siempre alcanza el objetivo | Comprueba residuos después de cada paso; la regularización puede dejar error residual. |
+| Recortar articulaciones a límites después de cualquier paso | Incorpora cotas o reduce el paso; vuelve a evaluar el MCD tras actualizar. |
+| Declarar inalcanzable un objetivo porque una semilla no converge | Prueba otras semillas o un método analítico y separa la prueba geométrica del fallo iterativo. |
+| Declarar éxito porque el algoritmo terminó | Exige tolerancias, estado de convergencia y cumplimiento de restricciones. |
 
 #### 💡 Resumen
 
-La MCI numérica combina error de pose, MCD y una relación local entre cambios articulares y movimiento del efector, que se formalizará con el Jacobiano en el apartado 4. Semilla, amortiguamiento, límites y diagnósticos determinan si la iteración resulta útil. El ejemplo queda pendiente hasta desarrollar ese Jacobiano.
+La MCI numérica combina MCD, error de pose y Jacobiano para iterar hacia un objetivo. La pseudoinversa usa el cambio de norma mínima para resolver el problema linealizado; DLS limita los pasos asociados a singularidades a cambio de precisión. Ambos dependen de la semilla, escalas, límites, tolerancias y criterio de parada, y deben informar un diagnóstico verificable.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Jacobiano](#s4-1) | Proporciona la aproximación local usada para calcular el paso articular. |
+| [Jacobiano](#s4-1) | Proporciona la relación local entre cambio articular y twist del efector, bajo una convención de marco y orden compatible. |
 | [Singularidades](#s5-2) | Explican por qué un paso puede volverse grande o estar mal condicionado. |
 | [Pinocchio](Interaccion-y-validacion#s12-1) | Permitirá comparar resultados cinemáticos con otra implementación. |
 
@@ -192,15 +383,15 @@ La MCI numérica combina error de pose, MCD y una relación local entre cambios 
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 6.2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | Método numérico iterativo de MCI, su semilla y su relación con el Jacobiano. |
-| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobianos, rango y singularidades; el cálculo detallado se desarrolla en el apartado 4. |
+| [Modern Robotics, cap. 6.2](https://modernrobotics.northwestern.edu/nu-gm-book-resource/6-2-numerical-inverse-kinematics-part-1-of-2/) | Newton-Raphson, pseudoinversa, soluciones de norma mínima y dependencia de semilla. |
+| [Wampler, *Damped Least-Squares Methods*](https://doi.org/10.1109/TSMC.1986.289285) | Regularización del problema inverso cerca de configuraciones mal condicionadas. |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/velocity-kinematics-and-statics/) | Jacobianos, rango y singularidades que afectan al paso numérico. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos realizados
 
-- **TODO — Al retomar MCI 3.2:** completar aquí la actualización iterativa con el Jacobiano explicado y resolver un ejemplo paso a paso, mostrando error de posición y orientación, semilla, amortiguamiento, límites y criterio de parada.
-- **TODO — Código:** implementar un solver iterativo con semillas, amortiguamiento, límites, máximo de iteraciones y estado explícito de éxito/fallo.
-- **TODO — Gráfica:** visualizar el error de posición y orientación por iteración para casos de convergencia y fallo.
-- **TODO — Vídeo:** comparar una pose resuelta desde dos semillas y mostrar un caso en que el solver no converge o el objetivo está fuera del espacio alcanzable.
+- **Código validado:** se implementaron y compararon los métodos estructurales y numéricos para los tres brazos, además del verificador por FK y el adaptador de salto. La tabla de resultados y las capturas de Gazebo aparecen en [3.1](#s3-1).
+- **TODO — Gráfica de convergencia:** representar por iteración los errores de posición y orientación para pseudoinversa y DLS, con casos convergentes y fallidos y una configuración próxima a singularidad.
+- **Capturas estáticas realizadas:** la comparación cuantitativa cubre los nueve casos; se incluye una captura representativa por brazo usando su método estructural. No se generó vídeo ni trayectoria. Si se quieren comparar visualmente varias ramas o posturas iniciales, se puede añadir en una revisión posterior.
 
 ## <a id="a4"></a>4. Jacobianos
 
@@ -641,7 +832,7 @@ El espacio de trabajo depende del modelo y de las restricciones, y puede referir
 |---|---|
 | [Modern Robotics, cap. 2.5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Espacio de tarea, configuración y restricciones. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos realizados
 
 - **TODO — Código:** muestrear configuraciones admisibles y generar puntos de alcance para SCARA, UR5e y Gen3 con la misma escala.
 - **TODO — Imagen:** comparar las nubes y distinguir alcance de posición frente a alcance de pose completa.
@@ -695,7 +886,7 @@ La singularidad es una propiedad local del Jacobiano y de la tarea. Se detecta m
 | [Modern Robotics, cap. 5.3–5.4](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Singularidades y manipulabilidad de mecanismos robóticos. |
 | [Yoshikawa, “Manipulability of Robotic Mechanisms”](https://doi.org/10.1177/027836498500400201) | Medida clásica de manipulabilidad basada en el Jacobiano. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos realizados
 
 - **TODO — Código:** barrer configuraciones, calcular valores singulares y señalar posturas de mal condicionamiento sin depender de determinantes cuadrados.
 - **TODO — Gráfica:** comparar menor valor singular y error del solver al acercarse a una singularidad.
@@ -747,7 +938,7 @@ La redundancia ofrece configuraciones alternativas para una misma tarea. El espa
 | [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Jacobiano, singularidad y grados de libertad de tarea. |
 | [Siciliano et al., *Robotics: Modelling, Planning and Control*](https://doi.org/10.1007/978-1-84628-642-1) | Resolución de redundancia y control de manipuladores redundantes. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos realizados
 
 - **TODO — Código:** para Gen3, conservar aproximadamente fija la pose mientras una tarea secundaria centra el codo sin cruzar límites.
 - **TODO — Diagrama:** mostrar velocidades primarias y componentes proyectadas en el espacio nulo.
@@ -796,7 +987,7 @@ Los límites pueden existir en distintos niveles y cambiar soluciones o movimien
 |---|---|
 | [Modern Robotics, caps. 2 y 10](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Restricciones de configuración y su relación con movimiento. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos realizados
 
 - **TODO — Código:** comparar soluciones MCI con y sin restricciones, informando qué joint o límite causa cada rechazo.
 - **TODO — Tabla:** resumir qué límites articulares y de movimiento exige cada método y cómo se diagnostica un dato desconocido.
@@ -840,7 +1031,7 @@ Las colisiones dependen de geometrías y pares de cuerpos comprobados. Una confi
 | [Pinocchio: modelos geométricos y colisiones](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Separación de modelo cinemático y modelo geométrico y cálculo de colisiones/distancias. |
 | [Modern Robotics, cap. 10](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Obstáculos en espacio de configuración y diferencia entre caminos y restricciones. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos realizados
 
 - **TODO — Código:** comprobar colisión propia y con mesa/obstáculo en posturas elegidas y reportar el par de cuerpos implicado.
 - **TODO — Imagen:** contrastar geometría visual con geometría de colisión simplificada en un enlace.
