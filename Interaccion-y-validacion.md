@@ -529,17 +529,55 @@ El sistema nativo `JointStatePublisher` de Gazebo publica el estado de los joint
 
 Con las posiciones actuales, el nodo evalúa de nuevo el producto de matrices DH y publica los ejes `x`, `y` y `z` de cada marco como un `MarkerArray` en `/mcd/frames`. RViz2 muestra esos marcadores con el marco fijo `mcd_world`. Un transformado identidad entre `world` y `mcd_world` sirve únicamente como marco de referencia de visualización; no aporta la pose de los joints. Por tanto, los marcos móviles que se ven en RViz2 son el resultado del MCD aplicado al URDF y a `/joint_states`.
 
+#### 8. Calcular el Jacobiano geométrico en línea
+
+El launch expande la descripción seleccionada y entrega el mismo URDF, `base_link` y `tip_link` a los nodos MCD y Jacobiano. Ambos leen `/joint_states`, pero realizan cálculos independientes: el MCD evalúa la cadena DH para publicar los marcos; el nodo `manipulator_jacobian` aplica el método geométrico directamente a la cadena URDF. No lee la matriz del MCD ni calcula o deriva una matriz simbólica durante la ejecución.
+
+Al iniciar, `manipulator_jacobian` construye una vez el grafo de la cadena seleccionada. Cada vez que llega un estado, empareja posiciones por nombre de joint y espera si falta alguna articulación móvil. Con el estado completo recorre la cadena desde `base_link`, aplica en orden los orígenes fijos y los movimientos articulares, y obtiene para cada joint móvil su origen y su eje expresados en la base. Al terminar el recorrido obtiene la posición actual del origen de `tip_link`. Los joints fijos contribuyen a las transformaciones, pero no producen columnas.
+
+Para cada articulación revoluta, la columna combina la velocidad lineal del efector y la velocidad angular producidas por una velocidad articular unitaria:
+
+$$
+J_i=\begin{bmatrix}z_i\times(p_E-o_i)\\z_i\end{bmatrix}.
+$$
+
+Para una prismática, la columna es $J_i=[z_i^T,0,0,0]^T$. La posición $p_E$, el origen $o_i$ y el eje $z_i$ se expresan en el marco de `base_link` y corresponden al estado articular actual. La matriz tiene seis filas en el orden $[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]$ y una columna por joint móvil en el orden de la cadena. El punto de referencia es el origen del `tip_link` seleccionado, incluidos los joints fijos que llegan hasta él.
+
+Este recorrido calcula las transformaciones numéricamente en la configuración recibida y aplica la regla geométrica, que da la derivada instantánea de la pose respecto a las coordenadas articulares. Así, la matriz publicada es numérica y se actualiza con los estados del robot. La expresión geométrica no depende de que el MCD use DH1 o DH2; ambos resultados representan el mismo Jacobiano cuando coinciden marco, efector, punto de referencia y orden articular.
+
+Gazebo publica el estado del modelo en Gazebo Transport. El puente `manipulator_gz_joint_state_bridge` lo convierte a `sensor_msgs/JointState` y lo publica en `/joint_states`; este único flujo alimenta por separado el MCD y el Jacobiano. El launch inicia esos nodos junto con Gazebo. Cada matriz se publica como `std_msgs/Float64MultiArray` en `/manipulator/jacobian`. El mensaje identifica las dimensiones $6\times n$, las componentes del twist, el marco base y los nombres de las articulaciones que corresponden a sus columnas. Se puede inspeccionar mientras se mueve el brazo:
+
+```bash
+ros2 topic echo /manipulator/jacobian
+```
+
+La función geométrica se contrastó con diferencias centradas de la cinemática directa calculada directamente desde el mismo URDF, usando $h=10^{-6}$ en las unidades propias de cada joint. La comparación usa posición y rotación relativa, y calcula el error absoluto máximo de la matriz:
+
+Además de esa comparación numérica, se verificó el launch en modo servidor sin interfaz gráfica para los tres modelos. En cada caso el puente recibió estados del topic del modelo y el nodo publicó una matriz con una columna por articulación móvil:
+
+| Robot | Configuración articular usada | Tamaño de $J$ | Error absoluto máximo |
+|---|---|---:|---:|
+| SCARA RRP | $[0.2,-0.4,0.06]^T$ (rad, rad, m) | $6\times3$ | $2.61\times10^{-11}$ |
+| UR5e | $[0.25,-1.15,1.00,-0.45,0.85,-0.20]^T$ rad | $6\times6$ | $1.17\times10^{-10}$ |
+| Kinova Gen3 | $[0.20,-0.50,0.60,0.70,-0.40,0.50,0.30]^T$ rad | $6\times7$ | $1.04\times10^{-10}$ |
+
+El SCARA valida además la columna prismática; UR5e y Gen3 ejercitan cadenas completamente revolutas. Para contrastar con las matrices simbólicas del apartado [4.1](Cinematica-y-restricciones#s4-1), se deben igualar base, efector, orden articular y punto de referencia. En particular, la tabla DH1 del UR5e usa un marco base rotado $\pi$ alrededor de $z$ respecto al `base_link` del URDF; sus componentes deben rotarse antes de comparar.
+
+El número de columnas se obtiene de los joints móviles de la cadena, no del nombre del robot. Por eso los modelos seleccionados producen matrices de $6\times3$ para SCARA RRP, $6\times6$ para UR5e y $6\times7$ para Kinova Gen3.
+
 ### Vídeos de la demostración
 
-[scara.webm](https://github.com/user-attachments/assets/f5d393cb-e078-4673-aee7-99d8c4f28a86)
+En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2 los marcos articulares calculados por el MCD.
 
-[ur5e.webm](https://github.com/user-attachments/assets/ff09d437-6a8f-46d0-80c1-e14b759ff913)
-
-[gen3.webm](https://github.com/user-attachments/assets/727d7cde-9f8b-401b-961e-9f916bb24455)
+| Robot | Articulaciones | Resultado |
+|---|---:|---|
+| SCARA RRP | 3 DoF: 2 revolutas y 1 prismática | [Ver vídeo del SCARA](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/scara.webm) |
+| UR5e | 6 DoF: 6 revolutas | [Ver vídeo del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/ur5e.webm) |
+| Kinova Gen3 | 7 DoF: 7 revolutas | [Ver vídeo del Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/gen3.webm) |
 
 ### Código y recursos pendientes
 
-El flujo de MCD descrito arriba está implementado en el workspace de Gazebo. Los archivos principales son [`scene.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/scene.py), [`urdf_graph.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/urdf_graph.py), [`dh.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/dh.py), [`gazebo_joint_state_bridge.cpp`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_gz_joint_state_bridge/src/gazebo_joint_state_bridge.cpp), [`mcd_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/mcd_node.py) y [`mcd.launch.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/launch/mcd.launch.py).
+El MCD y el Jacobiano se integran en el workspace de Gazebo. Los archivos principales son [`urdf_graph.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/urdf_graph.py), [`jacobian.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/jacobian.py), [`jacobian_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_jacobian/manipulator_jacobian/jacobian_node.py), [`dh.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/dh.py), [`mcd_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/mcd_node.py), [`gazebo_joint_state_bridge.cpp`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_gz_joint_state_bridge/src/gazebo_joint_state_bridge.cpp) y [`mcd.launch.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/launch/mcd.launch.py).
 
 - **TODO — Pruebas:** diseñar casos unitarios para MCD, MCI, Jacobianos, dinámica, datos incompletos y características no soportadas.
 - **TODO — Comparador:** implementar evaluación propia/Pinocchio para matrices, vectores y pares bajo entradas idénticas.
