@@ -113,71 +113,197 @@ El modelo dinámico relaciona pares, movimiento y gravedad. Sus resultados solo 
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Ejemplos y CSV de dinámica:** resolver un estado numérico común con Euler–Lagrange y Newton–Euler para SCARA, UR5e y Gen3; mostrar las matrices y vectores comparables y permitir cambiar $q$, $\dot q$ y $\ddot q$.
 - **TODO — Diagrama:** contrastar el recorrido desde energía de Euler–Lagrange con la propagación de movimientos y fuerzas de Newton–Euler.
 
-### <a id="s6-2"></a>6.2. Matriz de masa y algoritmos de dinámica
+### <a id="s6-2"></a>6.2. Cálculo de la dinámica y comparación de métodos
 
-La matriz $M(q)$ describe cómo las aceleraciones articulares se relacionan con los pares inerciales. Para una configuración dada es cuadrada de tamaño $n\times n$; en los ejemplos tendrá dimensiones $3\times3$, $6\times6$ y $7\times7$. En un modelo rígido bien formado es simétrica, propiedad útil para detectar errores de cálculo o de transformación de inercias.
+Se comparan dos rutas para la **dinámica inversa**: Euler–Lagrange, que construye los términos a partir de las energías, y Newton–Euler, que obtiene los pares mediante recurrencias de fuerzas y momentos. En los tres robots se usan la misma postura, velocidad, aceleración, gravedad y parámetros inerciales del modelo de simulación. Así, una diferencia residual corresponde a la implementación numérica y no a entradas distintas.
 
-#### Formulación y algoritmos
+La salida se organiza como
 
-Euler–Lagrange es una formulación energética de las ecuaciones, mientras que Newton–Euler obtiene las mismas relaciones a partir de balances de cuerpo rígido. Ninguna cambia la física descrita; difieren en cómo se organiza el cálculo.
+$$
+M(q),\qquad c(q,\dot q),\qquad g(q),\qquad \tau=M\ddot q+c+g.
+$$
 
-Para distinguir las operaciones se usarán los nombres de sus algoritmos:
+Se muestra el **vector** $c$, no una matriz de Coriolis $C$, porque hay más de una matriz $C$ válida que satisface $C\dot q=c$. Para obtener $c$ en Euler–Lagrange se deriva numéricamente $M(q)$ mediante diferencias centrales; el paso es $10^{-5}$ rad para articulaciones rotativas y $10^{-6}$ m para la prismática. Las matrices se redondean a siete decimales; los CSV conservan más cifras.
 
-| Algoritmo | Entradas principales | Salida | Papel en la comparación |
-|---|---|---|---|
-| RNEA (Recursive Newton–Euler Algorithm) | $q$, $\dot q$, $\ddot q$, gravedad | $\tau$ | Dinámica inversa; permite aislar gravedad, velocidad y columnas de $M$. |
-| CRBA (Composite Rigid Body Algorithm) | $q$ y parámetros inerciales | $M(q)$ | Construye la matriz de masa directamente por composición de cuerpos. |
-| ABA (Articulated Body Algorithm) | $q$, $\dot q$, $\tau$, gravedad | $\ddot q$ | Resuelve dinámica directa sin formar e invertir explícitamente toda $M$. |
+#### Entradas comunes de los ejemplos
 
-RNEA y CRBA pueden calcularse por rutas distintas y compararse con los resultados obtenidos por Euler–Lagrange. ABA no produce una matriz: entrega aceleraciones. Su ejemplo numérico se comprobará insertando esas aceleraciones en la ecuación dinámica y verificando que se recupera el par aplicado.
+| Robot | $q$ | $\dot q$ | $\ddot q$ | Unidades articulares |
+|---|---|---|---|---|
+| SCARA RRP | $[0.35,-0.65,0.12]$ | $[0.25,-0.18,0.035]$ | $[-0.40,0.30,-0.05]$ | rad, rad, m; velocidades rad/s y m/s; aceleraciones rad/s² y m/s² |
+| UR5e | $[0.25,-1.15,1.00,-0.45,0.85,-0.20]$ | $[0.15,-0.10,0.12,-0.08,0.06,-0.04]$ | $[-0.25,0.18,-0.12,0.10,-0.06,0.04]$ | rad, rad/s y rad/s² |
+| Kinova Gen3 | $[0.20,-0.50,0.60,0.70,-0.40,0.50,0.30]$ | $[0.10,-0.12,0.09,-0.08,0.06,-0.04,0.03]$ | $[-0.15,0.12,-0.10,0.08,-0.06,0.04,-0.03]$ | rad, rad/s y rad/s² |
 
-También se puede construir $M$ columna a columna mediante $n$ llamadas a dinámica inversa, imponiendo velocidad y gravedad nulas y una aceleración unitaria cada vez. Para separar el resto de términos se usa una llamada con aceleración nula; el caso en reposo aísla $g$, y restar ese resultado del caso con velocidad no nula aísla el vector $c$. Este procedimiento permite una comparación entrada a entrada sin inventar una matriz de Coriolis única.
+En todos los ejemplos $\mathbf g=[0,0,-9.81]\,\mathrm{m/s^2}$. Los tensores de inercia se transforman desde el marco del centro de masa al marco global antes de agregarlos. En el SCARA, masas e inercias son estimaciones geométricas simplificadas; sus resultados son ilustrativos. UR5e y Gen3 usan los parámetros presentes en sus modelos de simulación, incluido el empujador de 0.08 kg.
 
-#### Lectura y verificación de inercias
+### Euler–Lagrange: desarrollo y resultados por robot
 
-El tensor de inercia debe estar referido a un marco y un punto definidos. Si el centro de masa no coincide con el origen del enlace, hay que incluir su transformación. El algoritmo debe validar simetría numérica, valores finitos, unidades y estructura requerida; la plausibilidad física exige más que poder parsear XML.
+Se calcula la energía cinética de cada cuerpo a partir de su Jacobiano lineal $J_{v,i}$ y angular $J_{\omega,i}$:
 
-Para separar errores, se pueden comprobar casos sencillos: una articulación aislada, velocidad cero y aceleración conocida. Después se incrementa la complejidad y se comparan Euler–Lagrange y Newton–Euler con exactamente el mismo modelo, entradas y gravedad.
+$$
+T=\frac12\sum_i\left(m_i\dot q^T J_{v,i}^T J_{v,i}\dot q+\dot q^T J_{\omega,i}^T I_i^{world}J_{\omega,i}\dot q\right)=\frac12\dot q^T M(q)\dot q.
+$$
+
+Por tanto,
+
+$$M(q)=\sum_i\left(m_iJ_{v,i}^TJ_{v,i}+J_{\omega,i}^TI_i^{world}J_{\omega,i}\right),\quad
+ g(q)=\frac{\partial U}{\partial q},\quad
+ c_k=\sum_{i,j}\frac12\left(\frac{\partial M_{ki}}{\partial q_j}+\frac{\partial M_{kj}}{\partial q_i}-\frac{\partial M_{ij}}{\partial q_k}\right)\dot q_i\dot q_j.
+$$
+
+Este es el orden de cálculo para cada ejemplo: (1) transformar los marcos y centros de masa, (2) ensamblar $M$ sumando las contribuciones de todos los eslabones, (3) obtener $g$ de la energía potencial, (4) derivar $M$ para construir $c$, y (5) calcular $\tau=M\ddot q+c+g$.
+
+#### SCARA RRP
+
+La tercera articulación es prismática. El deslizador de 0.5552 kg aporta $0.5552\,\mathrm{kg}$ a $M_{33}$; al estar alineado con la gravedad, $g_3=-0.5552(9.81)=-5.446512\,\mathrm N$. Las contribuciones rotacionales de los dos primeros ejes se agregan en las entradas $M_{11}$, $M_{12}$ y $M_{22}$. Al completar la suma de cuerpos y evaluar el estado de la tabla:
+
+```text
+M [kg·m², con M33 en kg] =
+[[0.6827388, 0.2383402, 0.0000000],
+ [0.2383402, 0.1165294, 0.0000000],
+ [0.0000000, 0.0000000, 0.5552000]]
+c [N·m, N·m, N] = [-0.0053338, -0.0057876, 0.0000000]
+g [N·m, N·m, N] = [0.0000000, 0.0000000, -5.4465120]
+M·ddq = [-0.2015935, -0.0603772, -0.0277600]
+tau_EL = [-0.2069273, -0.0661648, -5.4742720]
+```
+
+#### UR5e
+
+Se evalúan los seis ejes rotativos y los cuerpos móviles hasta `tool_pusher_link`. En la postura escogida, el primer eje es vertical y su componente gravitatoria es cero. El producto $M\ddot q$ más los términos de velocidad da:
+
+```text
+M [kg·m²] =
+[[ 2.0414346,-0.3947218,-0.0104603, 0.0193474,-0.0430459, 0.0001511],
+ [-0.3947218, 3.4529208, 1.2653329, 0.0504828,-0.0021364, 0.0002357],
+ [-0.0104603, 1.2653329, 0.8507919, 0.0747628,-0.0122732, 0.0002357],
+ [ 0.0193474, 0.0504828, 0.0747628, 0.0233194,-0.0044887, 0.0002357],
+ [-0.0430459,-0.0021364,-0.0122732,-0.0044887, 0.0072418, 0.0000009],
+ [ 0.0001511, 0.0002357, 0.0002357, 0.0002357, 0.0000009, 0.0003576]]
+c [N·m] = [-0.0388573,-0.0274248,0.0055248,0.0026475,0.0000243,0.0000042]
+g [N·m] = [0,-37.0455610,-20.0317292,-1.4952860,0.2527614,0]
+M·ddq [N·m] = [-0.5756298,0.5735522,0.1365020,-0.0021108,0.0109665,0.0000142]
+tau_EL [N·m] = [-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]
+```
+
+#### Kinova Gen3
+
+Se repite la suma para los siete ejes y los cuerpos móviles hasta el empujador. Los pequeños términos de gravedad en los ejes 1 y 7 no se fuerzan a cero: reflejan la orientación y los parámetros del modelo numérico.
+
+```text
+M [kg·m²] =
+[[ 0.1695038,-0.2190814,-0.0135945,-0.1327737,-0.0017455,-0.0139358, 0.0002628],
+ [-0.2190814, 1.2670901,-0.1900181, 0.3726400,-0.0065988, 0.0537555, 0.0001086],
+ [-0.0135945,-0.1900181, 0.1217087,-0.0027646, 0.0148928,-0.0105033, 0.0001224],
+ [-0.1327737, 0.3726400,-0.0027646, 0.2418837, 0.0065094, 0.0364435,-0.0000826],
+ [-0.0017455,-0.0065988, 0.0148928, 0.0065094, 0.0041289,-0.0005311, 0.0002963],
+ [-0.0139358, 0.0537555,-0.0105033, 0.0364435,-0.0005311, 0.0131908,-0.0000030],
+ [ 0.0002628, 0.0001086, 0.0001224,-0.0000826, 0.0002963,-0.0000030, 0.0003400]]
+c [N·m] = [0.0117924,-0.0037734,-0.0094056,-0.0036170,-0.0011052,0.0014304,0.0000036]
+g [N·m] = [0.0000538,6.7978212,-1.3368855,-2.1640107,-0.1565885,-0.5258855,0.0003591]
+M·ddq [N·m] = [-0.0614384,0.2362689,-0.0344725,0.0853297,-0.0017764,0.0130664,-0.0000733]
+tau_EL [N·m] = [-0.0495922,7.0303167,-1.3807636,-2.0822981,-0.1594701,-0.5113887,0.0002894]
+```
+
+### Newton–Euler: desarrollo y resultados por robot
+
+La recursión hacia delante calcula velocidad y aceleración de cada cuerpo desde la base, inicializando la aceleración de la base como $-\mathbf g$. Para un cuerpo con centro de masa a desplazamiento $r_i$, se calculan $a_{C_i}$, $F_i=m_i a_{C_i}$ y $N_i=I_i^{world}\alpha_i+\omega_i\times(I_i^{world}\omega_i)+r_i\times F_i$. La recursión hacia atrás suma las fuerzas y momentos de los cuerpos hijos. En cada articulación rotativa se proyecta el momento sobre su eje; en una prismática se proyecta la fuerza. El ejemplo entrega directamente $\tau_{NE}$, sin construir $M$ durante esta pasada. Si también se quieren las matrices y vectores con Newton–Euler, se repite RNEA: con $\dot q=0$, $\ddot q=0$ se obtiene $g$; al restar ese resultado de RNEA con la velocidad del ejemplo y $\ddot q=0$ se obtiene $c$; y con gravedad y velocidad nulas, las $n$ llamadas usando $\ddot q=e_i$ forman las columnas de $M$. Al final se verifica $M\ddot q+c+g=\tau_{NE}$.
+
+#### SCARA RRP
+
+En la pasada hacia delante, el tercer eje traslada el deslizador a $q_3=0.12$ m y su velocidad/aceleración son $0.035$ m/s y $-0.05$ m/s². En la pasada inversa, la fuerza axial incluye el peso $0.5552(9.81)$ N y la aceleración lineal. La proyección de las resultantes de los dos primeros eslabones y del deslizador sobre los ejes rotativos produce:
+
+```text
+M_NE se obtiene por tres llamadas con aceleración unitaria; coincide con la M 3×3 mostrada en Euler–Lagrange.
+c_NE = [-0.0053338,-0.0057876,0.0000000]
+g_NE = [0.0000000,0.0000000,-5.4465120]
+tau_NE = [-0.2069273 N·m, -0.0661648 N·m, -5.4742720 N]
+```
+
+#### UR5e
+
+La primera pasada recorre `shoulder_pan_joint` hasta `wrist_3_joint`, propagando las seis velocidades y aceleraciones angulares. La pasada inversa suma las resultantes de los eslabones y del empujador. Las proyecciones articulares finales son:
+
+```text
+M_NE se obtiene con seis llamadas de aceleración unitaria y coincide entrada a entrada con la M 6×6 mostrada en Euler–Lagrange.
+c_NE [N·m] = [-0.0388573,-0.0274248,0.0055248,0.0026475,0.0000243,0.0000042]
+g_NE [N·m] = [0,-37.0455610,-20.0317292,-1.4952860,0.2527614,0]
+tau_NE [N·m] = [-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]
+```
+
+#### Kinova Gen3
+
+Se propagan los estados desde `joint_1` hasta `joint_7`; luego se agregan hacia atrás los wrenches de los cuerpos y del empujador. Las siete proyecciones son:
+
+```text
+M_NE se obtiene con siete llamadas de aceleración unitaria y coincide entrada a entrada con la M 7×7 mostrada en Euler–Lagrange.
+c_NE [N·m] = [0.0117924,-0.0037734,-0.0094056,-0.0036170,-0.0011052,0.0014304,0.0000036]
+g_NE [N·m] = [0.0000538,6.7978212,-1.3368855,-2.1640107,-0.1565885,-0.5258855,0.0003591]
+tau_NE [N·m] = [-0.0495922,7.0303167,-1.3807636,-2.0822981,-0.1594701,-0.5113887,0.0002894]
+```
+
+### Comparación de los dos métodos
+
+| Robot | $\max|\tau_{EL}-\tau_{NE}|$ | Simetría de $M$ | Menor autovalor de $M$ | Lectura |
+|---|---:|---:|---:|---|
+| SCARA RRP | $3.9\times10^{-13}$ | exacta al redondeo | 0.0295607 | Coincidencia numérica; inercias estimadas. |
+| UR5e | $1.8\times10^{-12}$ | error $1.1\times10^{-16}$ | 0.0003539 | Coincidencia numérica del modelo cargado. |
+| Kinova Gen3 | $5.3\times10^{-13}$ | error $6.9\times10^{-18}$ | 0.0002921 | Coincidencia numérica del modelo cargado. |
+
+La simetría y positividad observadas son comprobaciones necesarias para $M$, no validan por sí solas la exactitud física de masas o inercias. Las diferencias entre métodos están por debajo de $2\times10^{-12}$ en estos estados. En Euler–Lagrange, $c$ usa derivación numérica; repetir el cálculo con otro paso sirve para estudiar el error de truncamiento y redondeo.
+
+### RNEA, CRBA y ABA: ejemplos numéricos
+
+Estos nombres identifican algoritmos que calculan magnitudes concretas:
+
+| Algoritmo | Qué calcula | Ejemplo con el UR5e de arriba |
+|---|---|---|
+| RNEA | Dinámica inversa: a partir de $q,\dot q,\ddot q$ calcula $\tau$. | Devuelve $[-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]$ N·m. La primera pasada obtiene movimientos y la segunda agrega wrenches. |
+| CRBA | Matriz de masa $M(q)$ mediante la inercia compuesta de los cuerpos. | Devuelve la matriz $6\times6$ mostrada en el ejemplo UR5e. Es simétrica y su menor autovalor es $0.0003539$. |
+| ABA | Dinámica directa: dada $q,\dot q,\tau$, resuelve $\ddot q$. | Si se aplican $q,\dot q$ de la tabla y $\tau=[-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]$ N·m, se recupera $\ddot q\approx[-0.25,0.18,-0.12,0.10,-0.06,0.04]$ rad/s². |
+
+La última comprobación despeja $\ddot q=M^{-1}(\tau-c-g)$ con la matriz de masa ya mostrada; ilustra la salida y el balance que debe cumplir ABA, aunque no sustituye una implementación recursiva de ABA. RNEA y CRBA se explican con sus entradas, pasos y salida; los CSV de este apartado documentan el estado numérico común. No se afirma que un método esté implementado dentro del otro.
+
+#### Recursos del apartado
+
+- **CSV SCARA RRP:** [dinamica_scara_rrp.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_scara_rrp.csv)
+- **CSV UR5e:** [dinamica_ur5e.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_ur5e.csv)
+- **CSV Kinova Gen3:** [dinamica_kinova_gen3.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_kinova_gen3.csv)
+- **Script para recalcular los CSV:** [calcular_dinamica.py](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/calcular_dinamica.py)
+- [Instrucciones de uso](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/README.md)
+
+Cada archivo recoge las entradas editables, la matriz y los vectores para el estado mostrado. Para recalcular tras cambiar q, dq, ddq o la gravedad, ejecuta `python3 calcular_dinamica.py` desde esa carpeta; el script vuelve a escribir las salidas en los tres CSV. En los CSV, las unidades de cada coordenada siguen el tipo de su articulación. El cálculo usa los modelos URDF/Xacro del repositorio y no requiere Pinocchio.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Interpretar el tensor respecto al marco equivocado | Documenta origen y orientación del marco inercial y transforma el tensor cuando corresponda. |
-| Tratar RNEA, CRBA y ABA como tres formulaciones físicas | Identifica qué magnitud calcula cada algoritmo y qué formulación organiza sus ecuaciones. |
-| Afirmar que ABA calcula una matriz de masa | ABA devuelve aceleraciones; CRBA devuelve $M(q)$. |
-| Interpretar una diferencia entre matrices como diferencia entre leyes físicas | Comprueba primero entradas, marcos, unidades, parámetros y tolerancias numéricas. |
-| Usar masas estimadas como parámetros calibrados | Etiqueta procedencia y limita las conclusiones de simulación. |
-| Mezclar grados, radianes, gramos o milímetros con unidades SI | Normaliza unidades en la entrada y valida magnitudes. |
-| Esperar que la matriz de masa sea constante | Evalúa $M(q)$ en varias configuraciones. |
-| Comparar algoritmos con distintos vectores de gravedad | Fija el mismo vector, marco y signo antes de comparar. |
+| Aplicar el tensor de inercia en su marco original | Rota el tensor al marco de cálculo y usa el centro de masa correcto. |
+| Incluir un cuerpo fijo a la base como si perteneciera a la cadena móvil | Comprueba qué articulaciones pueden producir velocidad en ese cuerpo. |
+| Comparar pares con estados diferentes | Reutiliza el mismo $q$, $\dot q$, $\ddot q$, gravedad y parámetros para ambas rutas. |
+| Esperar que ABA devuelva $M$ | ABA devuelve aceleraciones; CRBA calcula la matriz de masa. |
+| Llamar a $c$ “la matriz de Coriolis” | Aquí $c$ es el vector centrífugo/Coriolis; $C$ depende de la convención elegida. |
+| Tratar un resultado de simulación como identificación del robot real | Distingue coherencia matemática del modelo y calidad experimental de sus parámetros. |
 
 #### 💡 Resumen
 
-Euler–Lagrange y Newton–Euler describen la misma dinámica mediante derivaciones diferentes. RNEA, CRBA y ABA calculan pares, matriz de masa y aceleraciones, respectivamente. La comparación debe usar parámetros y entradas comunes y contrastar magnitudes definidas de forma equivalente.
+Euler–Lagrange construye $M,c,g$ desde energías y derivadas; Newton–Euler propaga movimientos y wrenches para producir los pares. En los tres estados escogidos, ambas rutas coinciden en $\tau$ dentro de la precisión numérica. RNEA calcula pares, CRBA calcula $M$ y ABA calcula aceleraciones.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Compensación por gravedad](#s7-1) | Es un caso especial del cálculo de pares requeridos. |
-| [Control de trayectorias](#a8) | Usará después el modelo para relacionar el movimiento con los pares articulares. |
+| [Compensación por gravedad](#s7-1) | Utilizará $g(q)$ calculado aquí. |
+| [Control de trayectorias](#a8) | Usará posteriormente la relación dinámica entre movimiento y pares. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Roy Featherstone, Spatial Vector and Rigid-Body Dynamics Functions](https://royfeatherstone.org/spatial/v1/documentation.html) | Definición operativa de la dinámica inversa con Newton–Euler, la matriz de masa y la dinámica directa recursiva. |
-| [Modern Robotics, 8.5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/8-5-forward-dynamics-of-open-chains/) | Construcción de la matriz de masa a partir de dinámica inversa y resolución de dinámica directa. |
-
-#### 🔧 Recursos prácticos pendientes
-
-- **TODO — Tres CSV calculables:** uno por robot, con celdas de entrada para $q$, $\dot q$, $\ddot q$ y gravedad; presentar bloques de Euler–Lagrange, Newton–Euler/RNEA y resultados comparados para $M$, $c$, $g$ y $\tau$.
-- **TODO — Ejemplos numéricos:** desarrollar paso a paso el caso de cada brazo y añadir casos acotados de RNEA, CRBA y ABA que ilustren sus entradas, salidas y relación con la ecuación de movimiento.
-- **TODO — Tabla:** enumerar parámetros requeridos por algoritmo, unidad, significado físico y limitaciones de los valores estimados o simplificados.
+| [Modern Robotics, 8.1: formulación de Lagrange](https://modernrobotics.northwestern.edu/nu-gm-book-resource/chapter-8-1-lagrangian-formulation-of-dynamics-part-1-of-2/) | Derivación energética y ecuaciones de movimiento. |
+| [Modern Robotics, 8.5: dinámica directa de cadenas abiertas](https://modernrobotics.northwestern.edu/nu-gm-book-resource/8-5-forward-dynamics-of-open-chains/) | Relación entre dinámica inversa, matriz de masa y aceleración. |
+| [Roy Featherstone, documentación de Spatial Vector Dynamics](https://royfeatherstone.org/spatial/v1/documentation.html) | Definición operativa de RNEA, CRBA y ABA. |
 
 ## <a id="a7"></a>7. Compensación por gravedad
 
