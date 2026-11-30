@@ -111,199 +111,408 @@ El modelo dinámico relaciona pares, movimiento y gravedad. Sus resultados solo 
 | [Modern Robotics, 8.1: formulación de Lagrange](https://modernrobotics.northwestern.edu/nu-gm-book-resource/chapter-8-1-lagrangian-formulation-of-dynamics-part-1-of-2/) | Derivación energética, estructura de la ecuación y diferencia entre dinámica directa e inversa. |
 | [Modern Robotics, 8.5: dinámica directa de cadenas abiertas](https://modernrobotics.northwestern.edu/nu-gm-book-resource/8-5-forward-dynamics-of-open-chains/) | Uso de la dinámica inversa para construir $M$, aislar términos y resolver aceleraciones. |
 
-#### 🔧 Recursos prácticos pendientes
+#### Diagrama de los dos recorridos
 
-- **TODO — Diagrama:** contrastar el recorrido desde energía de Euler–Lagrange con la propagación de movimientos y fuerzas de Newton–Euler.
+El esquema separa el recorrido energético de Euler–Lagrange y las dos pasadas recursivas de Newton–Euler. Ambos parten del mismo modelo de cuerpos rígidos y llegan a la ecuación articular. En este apartado solo se calculan y comparan magnitudes.
 
-### <a id="s6-2"></a>6.2. Cálculo de la dinámica y comparación de métodos
+![Comparación de los cálculos de dinámica mediante Euler–Lagrange y Newton–Euler](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/diagrama-metodos-dinamica.svg)
 
-Se comparan dos rutas para la **dinámica inversa**: Euler–Lagrange, que construye los términos a partir de las energías, y Newton–Euler, que obtiene los pares mediante recurrencias de fuerzas y momentos. En los tres robots se usan la misma postura, velocidad, aceleración, gravedad y parámetros inerciales del modelo de simulación. Así, una diferencia residual corresponde a la implementación numérica y no a entradas distintas.
+### <a id="s6-2"></a>6.2. Cálculo simbólico de la dinámica y comparación de métodos
 
-La salida se organiza como
-
-$$
-M(q),\qquad c(q,\dot q),\qquad g(q),\qquad \tau=M\ddot q+c+g.
-$$
-
-Se muestra el **vector** $c$, no una matriz de Coriolis $C$, porque hay más de una matriz $C$ válida que satisface $C\dot q=c$. Para obtener $c$ en Euler–Lagrange se deriva numéricamente $M(q)$ mediante diferencias centrales; el paso es $10^{-5}$ rad para articulaciones rotativas y $10^{-6}$ m para la prismática. Las matrices se redondean a siete decimales; los CSV conservan más cifras.
-
-#### Entradas comunes de los ejemplos
-
-| Robot | $q$ | $\dot q$ | $\ddot q$ | Unidades articulares |
-|---|---|---|---|---|
-| SCARA RRP | $[0.35,-0.65,0.12]$ | $[0.25,-0.18,0.035]$ | $[-0.40,0.30,-0.05]$ | rad, rad, m; velocidades rad/s y m/s; aceleraciones rad/s² y m/s² |
-| UR5e | $[0.25,-1.15,1.00,-0.45,0.85,-0.20]$ | $[0.15,-0.10,0.12,-0.08,0.06,-0.04]$ | $[-0.25,0.18,-0.12,0.10,-0.06,0.04]$ | rad, rad/s y rad/s² |
-| Kinova Gen3 | $[0.20,-0.50,0.60,0.70,-0.40,0.50,0.30]$ | $[0.10,-0.12,0.09,-0.08,0.06,-0.04,0.03]$ | $[-0.15,0.12,-0.10,0.08,-0.06,0.04,-0.03]$ | rad, rad/s y rad/s² |
-
-En todos los ejemplos $\mathbf g=[0,0,-9.81]\,\mathrm{m/s^2}$. Los tensores de inercia se transforman desde el marco del centro de masa al marco global antes de agregarlos. En el SCARA, masas e inercias son estimaciones geométricas simplificadas; sus resultados son ilustrativos. UR5e y Gen3 usan los parámetros presentes en sus modelos de simulación, incluido el empujador de 0.08 kg.
-
-### Euler–Lagrange: desarrollo y resultados por robot
-
-Se calcula la energía cinética de cada cuerpo a partir de su Jacobiano lineal $J_{v,i}$ y angular $J_{\omega,i}$:
+Se calculan con dos formulaciones las matrices y vectores del mismo modelo rígido:
 
 $$
-T=\frac12\sum_i\left(m_i\dot q^T J_{v,i}^T J_{v,i}\dot q+\dot q^T J_{\omega,i}^T I_i^{world}J_{\omega,i}\dot q\right)=\frac12\dot q^T M(q)\dot q.
+M(q)\ddot q+c(q,\dot q)+g(q)=\tau.
 $$
 
-Por tanto,
+El resultado de la wiki permanece **simbólico**: cada elemento se expresa en función de las coordenadas articulares y sus velocidades/aceleraciones. Las tablas insertan un SVG por celda, como en MCD y Jacobiano. La matriz $M$ es simétrica, así que las dos celdas que representan $M_{ij}=M_{ji}$ comparten el mismo SVG. Las expresiones extensas se pueden desplegar desde la celda para mantener legibles las tablas. Para mantener manejables las expresiones más extensas del Gen3, algunos SVG definen subexpresiones auxiliares en el propio recurso; cada definición incluye sus senos y cosenos explícitos y no depende de valores articulares. Los CSV contienen las mismas expresiones como fórmulas de hoja de cálculo y una tabla editable de entradas; al cambiar $q$, $\dot q$, $\ddot q$ o gravedad, se recalculan las salidas y las diferencias entre formulaciones. Las cifras iniciales del CSV son una configuración de evaluación, no matrices numéricas de la explicación teórica.
 
-$$M(q)=\sum_i\left(m_iJ_{v,i}^TJ_{v,i}+J_{\omega,i}^TI_i^{world}J_{\omega,i}\right),\quad
- g(q)=\frac{\partial U}{\partial q},\quad
- c_k=\sum_{i,j}\frac12\left(\frac{\partial M_{ki}}{\partial q_j}+\frac{\partial M_{kj}}{\partial q_i}-\frac{\partial M_{ij}}{\partial q_k}\right)\dot q_i\dot q_j.
+Se usan el SCARA RRP, UR5e y Kinova Gen3 del proyecto, con sus parámetros rígidos actuales. En SCARA las masas e inercias simplificadas son **estimaciones geométricas**. La gravedad es una entrada editable del CSV y se expresa en el marco base del modelo. No se incluyen fricción, fuerzas externas, Pinocchio ni control. En SCARA, $q_3$ es prismática y se expresa en metros; $q_1,q_2$ son ángulos en radianes.
+
+#### Método de Euler–Lagrange
+
+Se parte de las transformaciones y los Jacobianos de cada cuerpo. Para el cuerpo $k$, de masa $m_k$, tensor de inercia en el marco global $I_k^W$, Jacobiano lineal $J_{v,k}$ y angular $J_{\omega,k}$:
+
+$$
+T=\frac12\sum_k\left(m_k\dot q^T J_{v,k}^T J_{v,k}\dot q+\dot q^T J_{\omega,k}^T I_k^W J_{\omega,k}\dot q\right)=\frac12\dot q^T M(q)\dot q,
+$$
+$$
+M(q)=\sum_k\left(m_kJ_{v,k}^TJ_{v,k}+J_{\omega,k}^TI_k^WJ_{\omega,k}\right),\qquad U(q)=-\sum_k m_k\mathbf g^T p_{C_k}(q),
+$$
+$$
+g(q)=\frac{\partial U}{\partial q},\qquad
+c_r(q,\dot q)=\sum_{i=1}^{n}\sum_{j=1}^{n}\frac12\left(\frac{\partial M_{ri}}{\partial q_j}+\frac{\partial M_{rj}}{\partial q_i}-\frac{\partial M_{ij}}{\partial q_r}\right)\dot q_i\dot q_j,
+$$
+$$
+\tau=M(q)\ddot q+c(q,\dot q)+g(q).
 $$
 
-Este es el orden de cálculo para cada ejemplo: (1) transformar los marcos y centros de masa, (2) ensamblar $M$ sumando las contribuciones de todos los eslabones, (3) obtener $g$ de la energía potencial, (4) derivar $M$ para construir $c$, y (5) calcular $\tau=M\ddot q+c+g$.
+Primero se suma la contribución traslacional y rotacional de cada cuerpo para obtener $M$; después $U$ y su gradiente proporcionan $g$; las derivadas de $M$ forman el vector de Christoffel $c$; finalmente se combinan con $\ddot q$ para obtener $\tau$. No se presenta una matriz $C$ porque no es única: se comparará el vector $c=C\dot q$.
 
-#### SCARA RRP
+##### SCARA RRP — desarrollo y resultado simbólico
 
-La tercera articulación es prismática. El deslizador de 0.5552 kg aporta $0.5552\,\mathrm{kg}$ a $M_{33}$; al estar alineado con la gravedad, $g_3=-0.5552(9.81)=-5.446512\,\mathrm N$. Las contribuciones rotacionales de los dos primeros ejes se agregan en las entradas $M_{11}$, $M_{12}$ y $M_{22}$. Al completar la suma de cuerpos y evaluar el estado de la tabla:
+Se construyen los Jacobianos de los cuerpos del SCARA respecto a $(q_1,q_2,q_3)$. Se suman las energías de los eslabones, carro y herramienta para obtener $M$; el desplazamiento del carro entra en las posiciones de sus centros de masa y la derivada de $U$ respecto a $q_3$ proporciona el término gravitatorio prismático. Las derivadas de las entradas de $M$ respecto a los ángulos generan $c$. Las inercias usadas son aproximaciones, por lo que la fórmula es exacta respecto al modelo, no una identificación del brazo real.
 
-```text
-M [kg·m², con M33 en kg] =
-[[0.6827388, 0.2383402, 0.0000000],
- [0.2383402, 0.1165294, 0.0000000],
- [0.0000000, 0.0000000, 0.5552000]]
-c [N·m, N·m, N] = [-0.0053338, -0.0057876, 0.0000000]
-g [N·m, N·m, N] = [0.0000000, 0.0000000, -5.4465120]
-M·ddq = [-0.2015935, -0.0603772, -0.0277600]
-tau_EL = [-0.2069273, -0.0661648, -5.4742720]
-```
+**SCARA RRP — M(q), 3×3**
 
-#### UR5e
+| Fila | $q_1$ | $q_2$ | $q_3$ |
+|---|---|---|---|
+| 1 | ![SCARA RRP, elemento M 1,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_1.svg) | ![SCARA RRP, elemento M 1,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_2.svg) | ![SCARA RRP, elemento M 1,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_3.svg) |
+| 2 | ![SCARA RRP, elemento M 2,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_2.svg) | ![SCARA RRP, elemento M 2,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_2_2.svg) | ![SCARA RRP, elemento M 2,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_2_3.svg) |
+| 3 | ![SCARA RRP, elemento M 3,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_3.svg) | ![SCARA RRP, elemento M 3,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_2_3.svg) | ![SCARA RRP, elemento M 3,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_3_3.svg) |
 
-Se evalúan los seis ejes rotativos y los cuerpos móviles hasta `tool_pusher_link`. En la postura escogida, el primer eje es vertical y su componente gravitatoria es cero. El producto $M\ddot q$ más los términos de velocidad da:
+**SCARA RRP — vector c**
 
-```text
-M [kg·m²] =
-[[ 2.0414346,-0.3947218,-0.0104603, 0.0193474,-0.0430459, 0.0001511],
- [-0.3947218, 3.4529208, 1.2653329, 0.0504828,-0.0021364, 0.0002357],
- [-0.0104603, 1.2653329, 0.8507919, 0.0747628,-0.0122732, 0.0002357],
- [ 0.0193474, 0.0504828, 0.0747628, 0.0233194,-0.0044887, 0.0002357],
- [-0.0430459,-0.0021364,-0.0122732,-0.0044887, 0.0072418, 0.0000009],
- [ 0.0001511, 0.0002357, 0.0002357, 0.0002357, 0.0000009, 0.0003576]]
-c [N·m] = [-0.0388573,-0.0274248,0.0055248,0.0026475,0.0000243,0.0000042]
-g [N·m] = [0,-37.0455610,-20.0317292,-1.4952860,0.2527614,0]
-M·ddq [N·m] = [-0.5756298,0.5735522,0.1365020,-0.0021108,0.0109665,0.0000142]
-tau_EL [N·m] = [-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]
-```
+| Componente | Expresión desarrollada |
+|---|---|
+| $c_1$ | ![SCARA RRP, componente c 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/c_1.svg) |
+| $c_2$ | ![SCARA RRP, componente c 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/c_2.svg) |
+| $c_3$ | ![SCARA RRP, componente c 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/c_3.svg) |
 
-#### Kinova Gen3
+**SCARA RRP — vector g**
 
-Se repite la suma para los siete ejes y los cuerpos móviles hasta el empujador. Los pequeños términos de gravedad en los ejes 1 y 7 no se fuerzan a cero: reflejan la orientación y los parámetros del modelo numérico.
+| Componente | Expresión desarrollada |
+|---|---|
+| $g_1$ | ![SCARA RRP, componente g 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/g_1.svg) |
+| $g_2$ | ![SCARA RRP, componente g 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/g_2.svg) |
+| $g_3$ | ![SCARA RRP, componente g 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/g_3.svg) |
 
-```text
-M [kg·m²] =
-[[ 0.1695038,-0.2190814,-0.0135945,-0.1327737,-0.0017455,-0.0139358, 0.0002628],
- [-0.2190814, 1.2670901,-0.1900181, 0.3726400,-0.0065988, 0.0537555, 0.0001086],
- [-0.0135945,-0.1900181, 0.1217087,-0.0027646, 0.0148928,-0.0105033, 0.0001224],
- [-0.1327737, 0.3726400,-0.0027646, 0.2418837, 0.0065094, 0.0364435,-0.0000826],
- [-0.0017455,-0.0065988, 0.0148928, 0.0065094, 0.0041289,-0.0005311, 0.0002963],
- [-0.0139358, 0.0537555,-0.0105033, 0.0364435,-0.0005311, 0.0131908,-0.0000030],
- [ 0.0002628, 0.0001086, 0.0001224,-0.0000826, 0.0002963,-0.0000030, 0.0003400]]
-c [N·m] = [0.0117924,-0.0037734,-0.0094056,-0.0036170,-0.0011052,0.0014304,0.0000036]
-g [N·m] = [0.0000538,6.7978212,-1.3368855,-2.1640107,-0.1565885,-0.5258855,0.0003591]
-M·ddq [N·m] = [-0.0614384,0.2362689,-0.0344725,0.0853297,-0.0017764,0.0130664,-0.0000733]
-tau_EL [N·m] = [-0.0495922,7.0303167,-1.3807636,-2.0822981,-0.1594701,-0.5113887,0.0002894]
-```
+**SCARA RRP — vector tau**
 
-### Newton–Euler: desarrollo y resultados por robot
+| Componente | Expresión desarrollada |
+|---|---|
+| $tau_1$ | ![SCARA RRP, componente tau 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/tau_1.svg) |
+| $tau_2$ | ![SCARA RRP, componente tau 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/tau_2.svg) |
+| $tau_3$ | ![SCARA RRP, componente tau 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/tau_3.svg) |
 
-La recursión hacia delante calcula velocidad y aceleración de cada cuerpo desde la base, inicializando la aceleración de la base como $-\mathbf g$. Para un cuerpo con centro de masa a desplazamiento $r_i$, se calculan $a_{C_i}$, $F_i=m_i a_{C_i}$ y $N_i=I_i^{world}\alpha_i+\omega_i\times(I_i^{world}\omega_i)+r_i\times F_i$. La recursión hacia atrás suma las fuerzas y momentos de los cuerpos hijos. En cada articulación rotativa se proyecta el momento sobre su eje; en una prismática se proyecta la fuerza. El ejemplo entrega directamente $\tau_{NE}$, sin construir $M$ durante esta pasada. Si también se quieren las matrices y vectores con Newton–Euler, se repite RNEA: con $\dot q=0$, $\ddot q=0$ se obtiene $g$; al restar ese resultado de RNEA con la velocidad del ejemplo y $\ddot q=0$ se obtiene $c$; y con gravedad y velocidad nulas, las $n$ llamadas usando $\ddot q=e_i$ forman las columnas de $M$. Al final se verifica $M\ddot q+c+g=\tau_{NE}$.
+##### UR5e — desarrollo y resultado simbólico
 
-#### SCARA RRP
+Para los seis joints rotativos se calculan los Jacobianos de cada cuerpo móvil hasta la herramienta. Se suman $m_kJ_{v,k}^TJ_{v,k}$ y $J_{\omega,k}^TI_k^WJ_{\omega,k}$ en sus entradas para formar la matriz $6\times6$. Las alturas de los centros de masa determinan $U(q)$ y $g(q)$; las derivadas de las entradas de $M$ producen las seis componentes de $c$. La ecuación dinámica combina estas expresiones con las seis aceleraciones.
 
-En la pasada hacia delante, el tercer eje traslada el deslizador a $q_3=0.12$ m y su velocidad/aceleración son $0.035$ m/s y $-0.05$ m/s². En la pasada inversa, la fuerza axial incluye el peso $0.5552(9.81)$ N y la aceleración lineal. La proyección de las resultantes de los dos primeros eslabones y del deslizador sobre los ejes rotativos produce:
+**UR5e — M(q), 6×6**
 
-```text
-M_NE se obtiene por tres llamadas con aceleración unitaria; coincide con la M 3×3 mostrada en Euler–Lagrange.
-c_NE = [-0.0053338,-0.0057876,0.0000000]
-g_NE = [0.0000000,0.0000000,-5.4465120]
-tau_NE = [-0.2069273 N·m, -0.0661648 N·m, -5.4742720 N]
-```
+| Fila | $q_1$ | $q_2$ | $q_3$ | $q_4$ | $q_5$ | $q_6$ |
+|---|---|---|---|---|---|---|
+| 1 | <details><summary>UR5e, elemento M 1,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_1.svg" alt="UR5e, elemento M 1,1"></details> | <details><summary>UR5e, elemento M 1,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_2.svg" alt="UR5e, elemento M 1,2"></details> | <details><summary>UR5e, elemento M 1,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_3.svg" alt="UR5e, elemento M 1,3"></details> | <details><summary>UR5e, elemento M 1,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_4.svg" alt="UR5e, elemento M 1,4"></details> | <details><summary>UR5e, elemento M 1,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_5.svg" alt="UR5e, elemento M 1,5"></details> | <details><summary>UR5e, elemento M 1,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_6.svg" alt="UR5e, elemento M 1,6"></details> |
+| 2 | <details><summary>UR5e, elemento M 2,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_2.svg" alt="UR5e, elemento M 2,1"></details> | <details><summary>UR5e, elemento M 2,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_2.svg" alt="UR5e, elemento M 2,2"></details> | <details><summary>UR5e, elemento M 2,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_3.svg" alt="UR5e, elemento M 2,3"></details> | <details><summary>UR5e, elemento M 2,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_4.svg" alt="UR5e, elemento M 2,4"></details> | <details><summary>UR5e, elemento M 2,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_5.svg" alt="UR5e, elemento M 2,5"></details> | <details><summary>UR5e, elemento M 2,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_6.svg" alt="UR5e, elemento M 2,6"></details> |
+| 3 | <details><summary>UR5e, elemento M 3,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_3.svg" alt="UR5e, elemento M 3,1"></details> | <details><summary>UR5e, elemento M 3,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_3.svg" alt="UR5e, elemento M 3,2"></details> | <details><summary>UR5e, elemento M 3,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_3.svg" alt="UR5e, elemento M 3,3"></details> | <details><summary>UR5e, elemento M 3,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_4.svg" alt="UR5e, elemento M 3,4"></details> | <details><summary>UR5e, elemento M 3,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_5.svg" alt="UR5e, elemento M 3,5"></details> | <details><summary>UR5e, elemento M 3,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_6.svg" alt="UR5e, elemento M 3,6"></details> |
+| 4 | <details><summary>UR5e, elemento M 4,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_4.svg" alt="UR5e, elemento M 4,1"></details> | <details><summary>UR5e, elemento M 4,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_4.svg" alt="UR5e, elemento M 4,2"></details> | <details><summary>UR5e, elemento M 4,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_4.svg" alt="UR5e, elemento M 4,3"></details> | <details><summary>UR5e, elemento M 4,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_4.svg" alt="UR5e, elemento M 4,4"></details> | <details><summary>UR5e, elemento M 4,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_5.svg" alt="UR5e, elemento M 4,5"></details> | <details><summary>UR5e, elemento M 4,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_6.svg" alt="UR5e, elemento M 4,6"></details> |
+| 5 | <details><summary>UR5e, elemento M 5,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_5.svg" alt="UR5e, elemento M 5,1"></details> | <details><summary>UR5e, elemento M 5,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_5.svg" alt="UR5e, elemento M 5,2"></details> | <details><summary>UR5e, elemento M 5,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_5.svg" alt="UR5e, elemento M 5,3"></details> | <details><summary>UR5e, elemento M 5,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_5.svg" alt="UR5e, elemento M 5,4"></details> | <details><summary>UR5e, elemento M 5,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_5_5.svg" alt="UR5e, elemento M 5,5"></details> | <details><summary>UR5e, elemento M 5,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_5_6.svg" alt="UR5e, elemento M 5,6"></details> |
+| 6 | <details><summary>UR5e, elemento M 6,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_6.svg" alt="UR5e, elemento M 6,1"></details> | <details><summary>UR5e, elemento M 6,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_6.svg" alt="UR5e, elemento M 6,2"></details> | <details><summary>UR5e, elemento M 6,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_6.svg" alt="UR5e, elemento M 6,3"></details> | <details><summary>UR5e, elemento M 6,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_6.svg" alt="UR5e, elemento M 6,4"></details> | <details><summary>UR5e, elemento M 6,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_5_6.svg" alt="UR5e, elemento M 6,5"></details> | <details><summary>UR5e, elemento M 6,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_6_6.svg" alt="UR5e, elemento M 6,6"></details> |
 
-#### UR5e
+**UR5e — vector c**
 
-La primera pasada recorre `shoulder_pan_joint` hasta `wrist_3_joint`, propagando las seis velocidades y aceleraciones angulares. La pasada inversa suma las resultantes de los eslabones y del empujador. Las proyecciones articulares finales son:
+| Componente | Expresión desarrollada |
+|---|---|
+| $c_1$ | <details><summary>UR5e, componente c 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_1.svg" alt="UR5e, componente c 1"></details> |
+| $c_2$ | <details><summary>UR5e, componente c 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_2.svg" alt="UR5e, componente c 2"></details> |
+| $c_3$ | <details><summary>UR5e, componente c 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_3.svg" alt="UR5e, componente c 3"></details> |
+| $c_4$ | <details><summary>UR5e, componente c 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_4.svg" alt="UR5e, componente c 4"></details> |
+| $c_5$ | <details><summary>UR5e, componente c 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_5.svg" alt="UR5e, componente c 5"></details> |
+| $c_6$ | <details><summary>UR5e, componente c 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_6.svg" alt="UR5e, componente c 6"></details> |
 
-```text
-M_NE se obtiene con seis llamadas de aceleración unitaria y coincide entrada a entrada con la M 6×6 mostrada en Euler–Lagrange.
-c_NE [N·m] = [-0.0388573,-0.0274248,0.0055248,0.0026475,0.0000243,0.0000042]
-g_NE [N·m] = [0,-37.0455610,-20.0317292,-1.4952860,0.2527614,0]
-tau_NE [N·m] = [-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]
-```
+**UR5e — vector g**
 
-#### Kinova Gen3
+| Componente | Expresión desarrollada |
+|---|---|
+| $g_1$ | ![UR5e, componente g 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_1.svg) |
+| $g_2$ | ![UR5e, componente g 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_2.svg) |
+| $g_3$ | ![UR5e, componente g 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_3.svg) |
+| $g_4$ | ![UR5e, componente g 4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_4.svg) |
+| $g_5$ | ![UR5e, componente g 5](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_5.svg) |
+| $g_6$ | ![UR5e, componente g 6](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_6.svg) |
 
-Se propagan los estados desde `joint_1` hasta `joint_7`; luego se agregan hacia atrás los wrenches de los cuerpos y del empujador. Las siete proyecciones son:
+**UR5e — vector tau**
 
-```text
-M_NE se obtiene con siete llamadas de aceleración unitaria y coincide entrada a entrada con la M 7×7 mostrada en Euler–Lagrange.
-c_NE [N·m] = [0.0117924,-0.0037734,-0.0094056,-0.0036170,-0.0011052,0.0014304,0.0000036]
-g_NE [N·m] = [0.0000538,6.7978212,-1.3368855,-2.1640107,-0.1565885,-0.5258855,0.0003591]
-tau_NE [N·m] = [-0.0495922,7.0303167,-1.3807636,-2.0822981,-0.1594701,-0.5113887,0.0002894]
-```
+| Componente | Expresión desarrollada |
+|---|---|
+| $tau_1$ | <details><summary>UR5e, componente tau 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_1.svg" alt="UR5e, componente tau 1"></details> |
+| $tau_2$ | <details><summary>UR5e, componente tau 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_2.svg" alt="UR5e, componente tau 2"></details> |
+| $tau_3$ | <details><summary>UR5e, componente tau 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_3.svg" alt="UR5e, componente tau 3"></details> |
+| $tau_4$ | <details><summary>UR5e, componente tau 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_4.svg" alt="UR5e, componente tau 4"></details> |
+| $tau_5$ | <details><summary>UR5e, componente tau 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_5.svg" alt="UR5e, componente tau 5"></details> |
+| $tau_6$ | <details><summary>UR5e, componente tau 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_6.svg" alt="UR5e, componente tau 6"></details> |
 
-### Comparación de los dos métodos
+##### Kinova Gen3 — desarrollo y resultado simbólico
 
-| Robot | $\max|\tau_{EL}-\tau_{NE}|$ | Simetría de $M$ | Menor autovalor de $M$ | Lectura |
-|---|---:|---:|---:|---|
-| SCARA RRP | $3.9\times10^{-13}$ | exacta al redondeo | 0.0295607 | Coincidencia numérica; inercias estimadas. |
-| UR5e | $1.8\times10^{-12}$ | error $1.1\times10^{-16}$ | 0.0003539 | Coincidencia numérica del modelo cargado. |
-| Kinova Gen3 | $5.3\times10^{-13}$ | error $6.9\times10^{-18}$ | 0.0002921 | Coincidencia numérica del modelo cargado. |
+Se repite la suma energética para los siete joints y los cuerpos móviles de la cadena Gen3. Cada Jacobiano tiene siete columnas y genera $M\in\mathbb R^{7\times7}$; el gradiente de la energía potencial tiene siete componentes, y cada sumatorio de Christoffel recorre las siete coordenadas. Los SVG muestran la dependencia trigonométrica explícita y conservan la factorización con auxiliares definidos en el propio recurso cuando la forma expandida sería demasiado extensa; no se sustituye una configuración numérica.
 
-La simetría y positividad observadas son comprobaciones necesarias para $M$, no validan por sí solas la exactitud física de masas o inercias. Las diferencias entre métodos están por debajo de $2\times10^{-12}$ en estos estados. En Euler–Lagrange, $c$ usa derivación numérica; repetir el cálculo con otro paso sirve para estudiar el error de truncamiento y redondeo.
+**Kinova Gen3 — M(q), 7×7**
 
-### RNEA, CRBA y ABA: ejemplos numéricos
+| Fila | $q_1$ | $q_2$ | $q_3$ | $q_4$ | $q_5$ | $q_6$ | $q_7$ |
+|---|---|---|---|---|---|---|---|
+| 1 | <details><summary>Kinova Gen3, elemento M 1,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_1.svg" alt="Kinova Gen3, elemento M 1,1"></details> | <details><summary>Kinova Gen3, elemento M 1,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_2.svg" alt="Kinova Gen3, elemento M 1,2"></details> | <details><summary>Kinova Gen3, elemento M 1,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_3.svg" alt="Kinova Gen3, elemento M 1,3"></details> | <details><summary>Kinova Gen3, elemento M 1,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_4.svg" alt="Kinova Gen3, elemento M 1,4"></details> | <details><summary>Kinova Gen3, elemento M 1,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_5.svg" alt="Kinova Gen3, elemento M 1,5"></details> | <details><summary>Kinova Gen3, elemento M 1,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_6.svg" alt="Kinova Gen3, elemento M 1,6"></details> | <details><summary>Kinova Gen3, elemento M 1,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_7.svg" alt="Kinova Gen3, elemento M 1,7"></details> |
+| 2 | <details><summary>Kinova Gen3, elemento M 2,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_2.svg" alt="Kinova Gen3, elemento M 2,1"></details> | <details><summary>Kinova Gen3, elemento M 2,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_2.svg" alt="Kinova Gen3, elemento M 2,2"></details> | <details><summary>Kinova Gen3, elemento M 2,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_3.svg" alt="Kinova Gen3, elemento M 2,3"></details> | <details><summary>Kinova Gen3, elemento M 2,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_4.svg" alt="Kinova Gen3, elemento M 2,4"></details> | <details><summary>Kinova Gen3, elemento M 2,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_5.svg" alt="Kinova Gen3, elemento M 2,5"></details> | <details><summary>Kinova Gen3, elemento M 2,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_6.svg" alt="Kinova Gen3, elemento M 2,6"></details> | <details><summary>Kinova Gen3, elemento M 2,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_7.svg" alt="Kinova Gen3, elemento M 2,7"></details> |
+| 3 | <details><summary>Kinova Gen3, elemento M 3,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_3.svg" alt="Kinova Gen3, elemento M 3,1"></details> | <details><summary>Kinova Gen3, elemento M 3,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_3.svg" alt="Kinova Gen3, elemento M 3,2"></details> | <details><summary>Kinova Gen3, elemento M 3,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_3.svg" alt="Kinova Gen3, elemento M 3,3"></details> | <details><summary>Kinova Gen3, elemento M 3,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_4.svg" alt="Kinova Gen3, elemento M 3,4"></details> | <details><summary>Kinova Gen3, elemento M 3,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_5.svg" alt="Kinova Gen3, elemento M 3,5"></details> | <details><summary>Kinova Gen3, elemento M 3,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_6.svg" alt="Kinova Gen3, elemento M 3,6"></details> | <details><summary>Kinova Gen3, elemento M 3,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_7.svg" alt="Kinova Gen3, elemento M 3,7"></details> |
+| 4 | <details><summary>Kinova Gen3, elemento M 4,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_4.svg" alt="Kinova Gen3, elemento M 4,1"></details> | <details><summary>Kinova Gen3, elemento M 4,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_4.svg" alt="Kinova Gen3, elemento M 4,2"></details> | <details><summary>Kinova Gen3, elemento M 4,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_4.svg" alt="Kinova Gen3, elemento M 4,3"></details> | <details><summary>Kinova Gen3, elemento M 4,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_4.svg" alt="Kinova Gen3, elemento M 4,4"></details> | <details><summary>Kinova Gen3, elemento M 4,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_5.svg" alt="Kinova Gen3, elemento M 4,5"></details> | <details><summary>Kinova Gen3, elemento M 4,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_6.svg" alt="Kinova Gen3, elemento M 4,6"></details> | <details><summary>Kinova Gen3, elemento M 4,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_7.svg" alt="Kinova Gen3, elemento M 4,7"></details> |
+| 5 | <details><summary>Kinova Gen3, elemento M 5,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_5.svg" alt="Kinova Gen3, elemento M 5,1"></details> | <details><summary>Kinova Gen3, elemento M 5,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_5.svg" alt="Kinova Gen3, elemento M 5,2"></details> | <details><summary>Kinova Gen3, elemento M 5,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_5.svg" alt="Kinova Gen3, elemento M 5,3"></details> | <details><summary>Kinova Gen3, elemento M 5,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_5.svg" alt="Kinova Gen3, elemento M 5,4"></details> | <details><summary>Kinova Gen3, elemento M 5,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_5.svg" alt="Kinova Gen3, elemento M 5,5"></details> | <details><summary>Kinova Gen3, elemento M 5,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_6.svg" alt="Kinova Gen3, elemento M 5,6"></details> | <details><summary>Kinova Gen3, elemento M 5,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_7.svg" alt="Kinova Gen3, elemento M 5,7"></details> |
+| 6 | <details><summary>Kinova Gen3, elemento M 6,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_6.svg" alt="Kinova Gen3, elemento M 6,1"></details> | <details><summary>Kinova Gen3, elemento M 6,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_6.svg" alt="Kinova Gen3, elemento M 6,2"></details> | <details><summary>Kinova Gen3, elemento M 6,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_6.svg" alt="Kinova Gen3, elemento M 6,3"></details> | <details><summary>Kinova Gen3, elemento M 6,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_6.svg" alt="Kinova Gen3, elemento M 6,4"></details> | <details><summary>Kinova Gen3, elemento M 6,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_6.svg" alt="Kinova Gen3, elemento M 6,5"></details> | <details><summary>Kinova Gen3, elemento M 6,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_6_6.svg" alt="Kinova Gen3, elemento M 6,6"></details> | <details><summary>Kinova Gen3, elemento M 6,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_6_7.svg" alt="Kinova Gen3, elemento M 6,7"></details> |
+| 7 | <details><summary>Kinova Gen3, elemento M 7,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_7.svg" alt="Kinova Gen3, elemento M 7,1"></details> | <details><summary>Kinova Gen3, elemento M 7,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_7.svg" alt="Kinova Gen3, elemento M 7,2"></details> | <details><summary>Kinova Gen3, elemento M 7,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_7.svg" alt="Kinova Gen3, elemento M 7,3"></details> | <details><summary>Kinova Gen3, elemento M 7,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_7.svg" alt="Kinova Gen3, elemento M 7,4"></details> | <details><summary>Kinova Gen3, elemento M 7,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_7.svg" alt="Kinova Gen3, elemento M 7,5"></details> | <details><summary>Kinova Gen3, elemento M 7,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_6_7.svg" alt="Kinova Gen3, elemento M 7,6"></details> | <details><summary>Kinova Gen3, elemento M 7,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_7_7.svg" alt="Kinova Gen3, elemento M 7,7"></details> |
 
-Estos nombres identifican algoritmos que calculan magnitudes concretas:
+**Kinova Gen3 — vector c**
 
-| Algoritmo | Qué calcula | Ejemplo con el UR5e de arriba |
-|---|---|---|
-| RNEA | Dinámica inversa: a partir de $q,\dot q,\ddot q$ calcula $\tau$. | Devuelve $[-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]$ N·m. La primera pasada obtiene movimientos y la segunda agrega wrenches. |
-| CRBA | Matriz de masa $M(q)$ mediante la inercia compuesta de los cuerpos. | Devuelve la matriz $6\times6$ mostrada en el ejemplo UR5e. Es simétrica y su menor autovalor es $0.0003539$. |
-| ABA | Dinámica directa: dada $q,\dot q,\tau$, resuelve $\ddot q$. | Si se aplican $q,\dot q$ de la tabla y $\tau=[-0.6144871,-36.4994336,-19.8897024,-1.4947493,0.2637522,0.0000184]$ N·m, se recupera $\ddot q\approx[-0.25,0.18,-0.12,0.10,-0.06,0.04]$ rad/s². |
+| Componente | Expresión desarrollada |
+|---|---|
+| $c_1$ | <details><summary>Kinova Gen3, componente c 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_1.svg" alt="Kinova Gen3, componente c 1"></details> |
+| $c_2$ | <details><summary>Kinova Gen3, componente c 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_2.svg" alt="Kinova Gen3, componente c 2"></details> |
+| $c_3$ | <details><summary>Kinova Gen3, componente c 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_3.svg" alt="Kinova Gen3, componente c 3"></details> |
+| $c_4$ | <details><summary>Kinova Gen3, componente c 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_4.svg" alt="Kinova Gen3, componente c 4"></details> |
+| $c_5$ | <details><summary>Kinova Gen3, componente c 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_5.svg" alt="Kinova Gen3, componente c 5"></details> |
+| $c_6$ | <details><summary>Kinova Gen3, componente c 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_6.svg" alt="Kinova Gen3, componente c 6"></details> |
+| $c_7$ | <details><summary>Kinova Gen3, componente c 7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_7.svg" alt="Kinova Gen3, componente c 7"></details> |
 
-La última comprobación despeja $\ddot q=M^{-1}(\tau-c-g)$ con la matriz de masa ya mostrada; ilustra la salida y el balance que debe cumplir ABA, aunque no sustituye una implementación recursiva de ABA. RNEA y CRBA se explican con sus entradas, pasos y salida; los CSV de este apartado documentan el estado numérico común. No se afirma que un método esté implementado dentro del otro.
+**Kinova Gen3 — vector g**
 
-#### Recursos del apartado
+| Componente | Expresión desarrollada |
+|---|---|
+| $g_1$ | <details><summary>Kinova Gen3, componente g 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_1.svg" alt="Kinova Gen3, componente g 1"></details> |
+| $g_2$ | <details><summary>Kinova Gen3, componente g 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_2.svg" alt="Kinova Gen3, componente g 2"></details> |
+| $g_3$ | <details><summary>Kinova Gen3, componente g 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_3.svg" alt="Kinova Gen3, componente g 3"></details> |
+| $g_4$ | <details><summary>Kinova Gen3, componente g 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_4.svg" alt="Kinova Gen3, componente g 4"></details> |
+| $g_5$ | <details><summary>Kinova Gen3, componente g 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_5.svg" alt="Kinova Gen3, componente g 5"></details> |
+| $g_6$ | <details><summary>Kinova Gen3, componente g 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_6.svg" alt="Kinova Gen3, componente g 6"></details> |
+| $g_7$ | <details><summary>Kinova Gen3, componente g 7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_7.svg" alt="Kinova Gen3, componente g 7"></details> |
 
-- **CSV SCARA RRP:** [dinamica_scara_rrp.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_scara_rrp.csv)
-- **CSV UR5e:** [dinamica_ur5e.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_ur5e.csv)
-- **CSV Kinova Gen3:** [dinamica_kinova_gen3.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_kinova_gen3.csv)
-- **Script para recalcular los CSV:** [calcular_dinamica.py](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/calcular_dinamica.py)
-- [Instrucciones de uso](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/README.md)
+**Kinova Gen3 — vector tau**
 
-Cada archivo recoge las entradas editables, la matriz y los vectores para el estado mostrado. Para recalcular tras cambiar q, dq, ddq o la gravedad, ejecuta `python3 calcular_dinamica.py` desde esa carpeta; el script vuelve a escribir las salidas en los tres CSV. En los CSV, las unidades de cada coordenada siguen el tipo de su articulación. El cálculo usa los modelos URDF/Xacro del repositorio y no requiere Pinocchio.
+| Componente | Expresión desarrollada |
+|---|---|
+| $tau_1$ | <details><summary>Kinova Gen3, componente tau 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_1.svg" alt="Kinova Gen3, componente tau 1"></details> |
+| $tau_2$ | <details><summary>Kinova Gen3, componente tau 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_2.svg" alt="Kinova Gen3, componente tau 2"></details> |
+| $tau_3$ | <details><summary>Kinova Gen3, componente tau 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_3.svg" alt="Kinova Gen3, componente tau 3"></details> |
+| $tau_4$ | <details><summary>Kinova Gen3, componente tau 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_4.svg" alt="Kinova Gen3, componente tau 4"></details> |
+| $tau_5$ | <details><summary>Kinova Gen3, componente tau 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_5.svg" alt="Kinova Gen3, componente tau 5"></details> |
+| $tau_6$ | <details><summary>Kinova Gen3, componente tau 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_6.svg" alt="Kinova Gen3, componente tau 6"></details> |
+| $tau_7$ | <details><summary>Kinova Gen3, componente tau 7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_7.svg" alt="Kinova Gen3, componente tau 7"></details> |
+
+#### Método de Newton–Euler
+
+Newton–Euler calcula la dinámica mediante balances recursivos de fuerza y momento. En la pasada hacia delante se propagan velocidad y aceleración desde la base. Para una articulación rotativa, con eje local $z_i$ y velocidad articular $\dot q_i$:
+
+$$
+\omega_i=R_i^T\omega_{i-1}+z_i\dot q_i,\qquad
+\alpha_i=R_i^T\alpha_{i-1}+z_i\ddot q_i+\omega_i\times(z_i\dot q_i),
+$$
+$$
+a_i=R_i^T\left(a_{i-1}+\alpha_{i-1}\times r_i+\omega_{i-1}\times(\omega_{i-1}\times r_i)\right).
+$$
+
+Para una articulación prismática, la velocidad angular no recibe término articular; se añade el movimiento del deslizador en las ecuaciones lineales:
+
+$$
+\omega_i=R_i^T\omega_{i-1},\qquad \alpha_i=R_i^T\alpha_{i-1},
+$$
+$$
+v_i=R_i^T(v_{i-1}+\omega_{i-1}\times r_i)+z_i\dot q_i,
+$$
+$$
+a_i=R_i^T(a_{i-1}+\alpha_{i-1}\times r_i+\omega_{i-1}\times(\omega_{i-1}\times r_i))+2\omega_i\times z_i\dot q_i+z_i\ddot q_i.
+$$
+
+La aceleración inicial de la base incorpora $-\mathbf g$. En la pasada hacia atrás, cada cuerpo aporta $F_i=m_i a_{C_i}$ y $N_i=I_i^W\alpha_i+\omega_i\times(I_i^W\omega_i)$; ambos se transportan al padre y se suman con los de otros cuerpos. Se proyecta el resultado en el joint: $\tau_i=z_i^TN_i$ si es rotativo y $\tau_i=z_i^TF_i$ si es prismático.
+
+Esta recursión RNEA obtiene directamente $\tau$. Para separar las magnitudes de la ecuación se repite RNEA: con reposo se obtiene $g$; restar ese resultado a una llamada con la velocidad de interés y aceleración nula separa $c$; las llamadas con gravedad y velocidad anuladas y aceleración unitaria $e_j$ forman las columnas de $M$. Estas operaciones son independientes de la formulación energética, aunque sus expresiones finales deben coincidir.
+
+$$
+\tau=\operatorname{RNEA}(q,\dot q,\ddot q,\mathbf g),\qquad
+g=\operatorname{RNEA}(q,0,0,\mathbf g),
+$$
+$$
+c=\operatorname{RNEA}(q,\dot q,0,\mathbf g)-g,\qquad
+M_{:,j}=\operatorname{RNEA}(q,0,e_j,0).
+$$
+
+##### SCARA RRP — desarrollo y resultado simbólico
+
+La pasada directa recorre las dos juntas rotativas y la prismática; en la tercera se propagan velocidad y aceleración lineales del deslizador. En la pasada inversa se suman los wrenches de los eslabones y del carro: los dos primeros joints reciben proyecciones de momento y el tercero una proyección de fuerza. Las llamadas RNEA de reposo y aceleración unitaria aíslan $g,c$ y las tres columnas de $M$.
+
+**SCARA RRP — M(q), 3×3**
+
+| Fila | $q_1$ | $q_2$ | $q_3$ |
+|---|---|---|---|
+| 1 | ![SCARA RRP, elemento M 1,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_1.svg) | ![SCARA RRP, elemento M 1,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_2.svg) | ![SCARA RRP, elemento M 1,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_3.svg) |
+| 2 | ![SCARA RRP, elemento M 2,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_2.svg) | ![SCARA RRP, elemento M 2,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_2_2.svg) | ![SCARA RRP, elemento M 2,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_2_3.svg) |
+| 3 | ![SCARA RRP, elemento M 3,1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_1_3.svg) | ![SCARA RRP, elemento M 3,2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_2_3.svg) | ![SCARA RRP, elemento M 3,3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/M_3_3.svg) |
+
+**SCARA RRP — vector c**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $c_1$ | ![SCARA RRP, componente c 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/c_1.svg) |
+| $c_2$ | ![SCARA RRP, componente c 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/c_2.svg) |
+| $c_3$ | ![SCARA RRP, componente c 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/c_3.svg) |
+
+**SCARA RRP — vector g**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $g_1$ | ![SCARA RRP, componente g 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/g_1.svg) |
+| $g_2$ | ![SCARA RRP, componente g 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/g_2.svg) |
+| $g_3$ | ![SCARA RRP, componente g 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/g_3.svg) |
+
+**SCARA RRP — vector tau**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $tau_1$ | ![SCARA RRP, componente tau 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/tau_1.svg) |
+| $tau_2$ | ![SCARA RRP, componente tau 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/tau_2.svg) |
+| $tau_3$ | ![SCARA RRP, componente tau 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/scara_rrp/tau_3.svg) |
+
+##### UR5e — desarrollo y resultado simbólico
+
+La pasada directa propaga estados desde la base hasta el conjunto de herramienta. La pasada inversa agrega fuerzas y momentos desde los cuerpos terminales hacia la base, proyectándolos en los seis ejes. Una llamada con el estado completo entrega $\tau$; seis llamadas con aceleración unitaria construyen $M$; las llamadas de reposo y velocidad permiten separar $g$ y $c$.
+
+**UR5e — M(q), 6×6**
+
+| Fila | $q_1$ | $q_2$ | $q_3$ | $q_4$ | $q_5$ | $q_6$ |
+|---|---|---|---|---|---|---|
+| 1 | <details><summary>UR5e, elemento M 1,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_1.svg" alt="UR5e, elemento M 1,1"></details> | <details><summary>UR5e, elemento M 1,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_2.svg" alt="UR5e, elemento M 1,2"></details> | <details><summary>UR5e, elemento M 1,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_3.svg" alt="UR5e, elemento M 1,3"></details> | <details><summary>UR5e, elemento M 1,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_4.svg" alt="UR5e, elemento M 1,4"></details> | <details><summary>UR5e, elemento M 1,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_5.svg" alt="UR5e, elemento M 1,5"></details> | <details><summary>UR5e, elemento M 1,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_6.svg" alt="UR5e, elemento M 1,6"></details> |
+| 2 | <details><summary>UR5e, elemento M 2,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_2.svg" alt="UR5e, elemento M 2,1"></details> | <details><summary>UR5e, elemento M 2,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_2.svg" alt="UR5e, elemento M 2,2"></details> | <details><summary>UR5e, elemento M 2,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_3.svg" alt="UR5e, elemento M 2,3"></details> | <details><summary>UR5e, elemento M 2,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_4.svg" alt="UR5e, elemento M 2,4"></details> | <details><summary>UR5e, elemento M 2,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_5.svg" alt="UR5e, elemento M 2,5"></details> | <details><summary>UR5e, elemento M 2,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_6.svg" alt="UR5e, elemento M 2,6"></details> |
+| 3 | <details><summary>UR5e, elemento M 3,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_3.svg" alt="UR5e, elemento M 3,1"></details> | <details><summary>UR5e, elemento M 3,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_3.svg" alt="UR5e, elemento M 3,2"></details> | <details><summary>UR5e, elemento M 3,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_3.svg" alt="UR5e, elemento M 3,3"></details> | <details><summary>UR5e, elemento M 3,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_4.svg" alt="UR5e, elemento M 3,4"></details> | <details><summary>UR5e, elemento M 3,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_5.svg" alt="UR5e, elemento M 3,5"></details> | <details><summary>UR5e, elemento M 3,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_6.svg" alt="UR5e, elemento M 3,6"></details> |
+| 4 | <details><summary>UR5e, elemento M 4,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_4.svg" alt="UR5e, elemento M 4,1"></details> | <details><summary>UR5e, elemento M 4,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_4.svg" alt="UR5e, elemento M 4,2"></details> | <details><summary>UR5e, elemento M 4,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_4.svg" alt="UR5e, elemento M 4,3"></details> | <details><summary>UR5e, elemento M 4,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_4.svg" alt="UR5e, elemento M 4,4"></details> | <details><summary>UR5e, elemento M 4,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_5.svg" alt="UR5e, elemento M 4,5"></details> | <details><summary>UR5e, elemento M 4,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_6.svg" alt="UR5e, elemento M 4,6"></details> |
+| 5 | <details><summary>UR5e, elemento M 5,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_5.svg" alt="UR5e, elemento M 5,1"></details> | <details><summary>UR5e, elemento M 5,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_5.svg" alt="UR5e, elemento M 5,2"></details> | <details><summary>UR5e, elemento M 5,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_5.svg" alt="UR5e, elemento M 5,3"></details> | <details><summary>UR5e, elemento M 5,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_5.svg" alt="UR5e, elemento M 5,4"></details> | <details><summary>UR5e, elemento M 5,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_5_5.svg" alt="UR5e, elemento M 5,5"></details> | <details><summary>UR5e, elemento M 5,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_5_6.svg" alt="UR5e, elemento M 5,6"></details> |
+| 6 | <details><summary>UR5e, elemento M 6,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_1_6.svg" alt="UR5e, elemento M 6,1"></details> | <details><summary>UR5e, elemento M 6,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_2_6.svg" alt="UR5e, elemento M 6,2"></details> | <details><summary>UR5e, elemento M 6,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_3_6.svg" alt="UR5e, elemento M 6,3"></details> | <details><summary>UR5e, elemento M 6,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_4_6.svg" alt="UR5e, elemento M 6,4"></details> | <details><summary>UR5e, elemento M 6,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_5_6.svg" alt="UR5e, elemento M 6,5"></details> | <details><summary>UR5e, elemento M 6,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/M_6_6.svg" alt="UR5e, elemento M 6,6"></details> |
+
+**UR5e — vector c**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $c_1$ | <details><summary>UR5e, componente c 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_1.svg" alt="UR5e, componente c 1"></details> |
+| $c_2$ | <details><summary>UR5e, componente c 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_2.svg" alt="UR5e, componente c 2"></details> |
+| $c_3$ | <details><summary>UR5e, componente c 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_3.svg" alt="UR5e, componente c 3"></details> |
+| $c_4$ | <details><summary>UR5e, componente c 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_4.svg" alt="UR5e, componente c 4"></details> |
+| $c_5$ | <details><summary>UR5e, componente c 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_5.svg" alt="UR5e, componente c 5"></details> |
+| $c_6$ | <details><summary>UR5e, componente c 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/c_6.svg" alt="UR5e, componente c 6"></details> |
+
+**UR5e — vector g**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $g_1$ | ![UR5e, componente g 1](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_1.svg) |
+| $g_2$ | ![UR5e, componente g 2](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_2.svg) |
+| $g_3$ | ![UR5e, componente g 3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_3.svg) |
+| $g_4$ | ![UR5e, componente g 4](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_4.svg) |
+| $g_5$ | ![UR5e, componente g 5](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_5.svg) |
+| $g_6$ | ![UR5e, componente g 6](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/g_6.svg) |
+
+**UR5e — vector tau**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $tau_1$ | <details><summary>UR5e, componente tau 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_1.svg" alt="UR5e, componente tau 1"></details> |
+| $tau_2$ | <details><summary>UR5e, componente tau 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_2.svg" alt="UR5e, componente tau 2"></details> |
+| $tau_3$ | <details><summary>UR5e, componente tau 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_3.svg" alt="UR5e, componente tau 3"></details> |
+| $tau_4$ | <details><summary>UR5e, componente tau 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_4.svg" alt="UR5e, componente tau 4"></details> |
+| $tau_5$ | <details><summary>UR5e, componente tau 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_5.svg" alt="UR5e, componente tau 5"></details> |
+| $tau_6$ | <details><summary>UR5e, componente tau 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/ur5e/tau_6.svg" alt="UR5e, componente tau 6"></details> |
+
+##### Kinova Gen3 — desarrollo y resultado simbólico
+
+La recursión atraviesa los siete joints y agrega hacia atrás los wrenches de todos los cuerpos móviles. Siete llamadas de aceleración unitaria ensamblan $M\in\mathbb R^{7\times7}$; las evaluaciones de reposo y velocidad separan $g$ y $c$, mientras la llamada completa calcula $\tau$. El resultado usa los mismos marcos, inercias y gravedad que Euler–Lagrange.
+
+**Kinova Gen3 — M(q), 7×7**
+
+| Fila | $q_1$ | $q_2$ | $q_3$ | $q_4$ | $q_5$ | $q_6$ | $q_7$ |
+|---|---|---|---|---|---|---|---|
+| 1 | <details><summary>Kinova Gen3, elemento M 1,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_1.svg" alt="Kinova Gen3, elemento M 1,1"></details> | <details><summary>Kinova Gen3, elemento M 1,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_2.svg" alt="Kinova Gen3, elemento M 1,2"></details> | <details><summary>Kinova Gen3, elemento M 1,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_3.svg" alt="Kinova Gen3, elemento M 1,3"></details> | <details><summary>Kinova Gen3, elemento M 1,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_4.svg" alt="Kinova Gen3, elemento M 1,4"></details> | <details><summary>Kinova Gen3, elemento M 1,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_5.svg" alt="Kinova Gen3, elemento M 1,5"></details> | <details><summary>Kinova Gen3, elemento M 1,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_6.svg" alt="Kinova Gen3, elemento M 1,6"></details> | <details><summary>Kinova Gen3, elemento M 1,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_7.svg" alt="Kinova Gen3, elemento M 1,7"></details> |
+| 2 | <details><summary>Kinova Gen3, elemento M 2,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_2.svg" alt="Kinova Gen3, elemento M 2,1"></details> | <details><summary>Kinova Gen3, elemento M 2,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_2.svg" alt="Kinova Gen3, elemento M 2,2"></details> | <details><summary>Kinova Gen3, elemento M 2,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_3.svg" alt="Kinova Gen3, elemento M 2,3"></details> | <details><summary>Kinova Gen3, elemento M 2,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_4.svg" alt="Kinova Gen3, elemento M 2,4"></details> | <details><summary>Kinova Gen3, elemento M 2,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_5.svg" alt="Kinova Gen3, elemento M 2,5"></details> | <details><summary>Kinova Gen3, elemento M 2,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_6.svg" alt="Kinova Gen3, elemento M 2,6"></details> | <details><summary>Kinova Gen3, elemento M 2,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_7.svg" alt="Kinova Gen3, elemento M 2,7"></details> |
+| 3 | <details><summary>Kinova Gen3, elemento M 3,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_3.svg" alt="Kinova Gen3, elemento M 3,1"></details> | <details><summary>Kinova Gen3, elemento M 3,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_3.svg" alt="Kinova Gen3, elemento M 3,2"></details> | <details><summary>Kinova Gen3, elemento M 3,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_3.svg" alt="Kinova Gen3, elemento M 3,3"></details> | <details><summary>Kinova Gen3, elemento M 3,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_4.svg" alt="Kinova Gen3, elemento M 3,4"></details> | <details><summary>Kinova Gen3, elemento M 3,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_5.svg" alt="Kinova Gen3, elemento M 3,5"></details> | <details><summary>Kinova Gen3, elemento M 3,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_6.svg" alt="Kinova Gen3, elemento M 3,6"></details> | <details><summary>Kinova Gen3, elemento M 3,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_7.svg" alt="Kinova Gen3, elemento M 3,7"></details> |
+| 4 | <details><summary>Kinova Gen3, elemento M 4,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_4.svg" alt="Kinova Gen3, elemento M 4,1"></details> | <details><summary>Kinova Gen3, elemento M 4,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_4.svg" alt="Kinova Gen3, elemento M 4,2"></details> | <details><summary>Kinova Gen3, elemento M 4,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_4.svg" alt="Kinova Gen3, elemento M 4,3"></details> | <details><summary>Kinova Gen3, elemento M 4,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_4.svg" alt="Kinova Gen3, elemento M 4,4"></details> | <details><summary>Kinova Gen3, elemento M 4,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_5.svg" alt="Kinova Gen3, elemento M 4,5"></details> | <details><summary>Kinova Gen3, elemento M 4,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_6.svg" alt="Kinova Gen3, elemento M 4,6"></details> | <details><summary>Kinova Gen3, elemento M 4,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_7.svg" alt="Kinova Gen3, elemento M 4,7"></details> |
+| 5 | <details><summary>Kinova Gen3, elemento M 5,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_5.svg" alt="Kinova Gen3, elemento M 5,1"></details> | <details><summary>Kinova Gen3, elemento M 5,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_5.svg" alt="Kinova Gen3, elemento M 5,2"></details> | <details><summary>Kinova Gen3, elemento M 5,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_5.svg" alt="Kinova Gen3, elemento M 5,3"></details> | <details><summary>Kinova Gen3, elemento M 5,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_5.svg" alt="Kinova Gen3, elemento M 5,4"></details> | <details><summary>Kinova Gen3, elemento M 5,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_5.svg" alt="Kinova Gen3, elemento M 5,5"></details> | <details><summary>Kinova Gen3, elemento M 5,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_6.svg" alt="Kinova Gen3, elemento M 5,6"></details> | <details><summary>Kinova Gen3, elemento M 5,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_7.svg" alt="Kinova Gen3, elemento M 5,7"></details> |
+| 6 | <details><summary>Kinova Gen3, elemento M 6,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_6.svg" alt="Kinova Gen3, elemento M 6,1"></details> | <details><summary>Kinova Gen3, elemento M 6,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_6.svg" alt="Kinova Gen3, elemento M 6,2"></details> | <details><summary>Kinova Gen3, elemento M 6,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_6.svg" alt="Kinova Gen3, elemento M 6,3"></details> | <details><summary>Kinova Gen3, elemento M 6,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_6.svg" alt="Kinova Gen3, elemento M 6,4"></details> | <details><summary>Kinova Gen3, elemento M 6,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_6.svg" alt="Kinova Gen3, elemento M 6,5"></details> | <details><summary>Kinova Gen3, elemento M 6,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_6_6.svg" alt="Kinova Gen3, elemento M 6,6"></details> | <details><summary>Kinova Gen3, elemento M 6,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_6_7.svg" alt="Kinova Gen3, elemento M 6,7"></details> |
+| 7 | <details><summary>Kinova Gen3, elemento M 7,1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_1_7.svg" alt="Kinova Gen3, elemento M 7,1"></details> | <details><summary>Kinova Gen3, elemento M 7,2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_2_7.svg" alt="Kinova Gen3, elemento M 7,2"></details> | <details><summary>Kinova Gen3, elemento M 7,3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_3_7.svg" alt="Kinova Gen3, elemento M 7,3"></details> | <details><summary>Kinova Gen3, elemento M 7,4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_4_7.svg" alt="Kinova Gen3, elemento M 7,4"></details> | <details><summary>Kinova Gen3, elemento M 7,5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_5_7.svg" alt="Kinova Gen3, elemento M 7,5"></details> | <details><summary>Kinova Gen3, elemento M 7,6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_6_7.svg" alt="Kinova Gen3, elemento M 7,6"></details> | <details><summary>Kinova Gen3, elemento M 7,7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/M_7_7.svg" alt="Kinova Gen3, elemento M 7,7"></details> |
+
+**Kinova Gen3 — vector c**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $c_1$ | <details><summary>Kinova Gen3, componente c 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_1.svg" alt="Kinova Gen3, componente c 1"></details> |
+| $c_2$ | <details><summary>Kinova Gen3, componente c 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_2.svg" alt="Kinova Gen3, componente c 2"></details> |
+| $c_3$ | <details><summary>Kinova Gen3, componente c 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_3.svg" alt="Kinova Gen3, componente c 3"></details> |
+| $c_4$ | <details><summary>Kinova Gen3, componente c 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_4.svg" alt="Kinova Gen3, componente c 4"></details> |
+| $c_5$ | <details><summary>Kinova Gen3, componente c 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_5.svg" alt="Kinova Gen3, componente c 5"></details> |
+| $c_6$ | <details><summary>Kinova Gen3, componente c 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_6.svg" alt="Kinova Gen3, componente c 6"></details> |
+| $c_7$ | <details><summary>Kinova Gen3, componente c 7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/c_7.svg" alt="Kinova Gen3, componente c 7"></details> |
+
+**Kinova Gen3 — vector g**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $g_1$ | <details><summary>Kinova Gen3, componente g 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_1.svg" alt="Kinova Gen3, componente g 1"></details> |
+| $g_2$ | <details><summary>Kinova Gen3, componente g 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_2.svg" alt="Kinova Gen3, componente g 2"></details> |
+| $g_3$ | <details><summary>Kinova Gen3, componente g 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_3.svg" alt="Kinova Gen3, componente g 3"></details> |
+| $g_4$ | <details><summary>Kinova Gen3, componente g 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_4.svg" alt="Kinova Gen3, componente g 4"></details> |
+| $g_5$ | <details><summary>Kinova Gen3, componente g 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_5.svg" alt="Kinova Gen3, componente g 5"></details> |
+| $g_6$ | <details><summary>Kinova Gen3, componente g 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_6.svg" alt="Kinova Gen3, componente g 6"></details> |
+| $g_7$ | <details><summary>Kinova Gen3, componente g 7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/g_7.svg" alt="Kinova Gen3, componente g 7"></details> |
+
+**Kinova Gen3 — vector tau**
+
+| Componente | Expresión desarrollada |
+|---|---|
+| $tau_1$ | <details><summary>Kinova Gen3, componente tau 1</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_1.svg" alt="Kinova Gen3, componente tau 1"></details> |
+| $tau_2$ | <details><summary>Kinova Gen3, componente tau 2</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_2.svg" alt="Kinova Gen3, componente tau 2"></details> |
+| $tau_3$ | <details><summary>Kinova Gen3, componente tau 3</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_3.svg" alt="Kinova Gen3, componente tau 3"></details> |
+| $tau_4$ | <details><summary>Kinova Gen3, componente tau 4</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_4.svg" alt="Kinova Gen3, componente tau 4"></details> |
+| $tau_5$ | <details><summary>Kinova Gen3, componente tau 5</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_5.svg" alt="Kinova Gen3, componente tau 5"></details> |
+| $tau_6$ | <details><summary>Kinova Gen3, componente tau 6</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_6.svg" alt="Kinova Gen3, componente tau 6"></details> |
+| $tau_7$ | <details><summary>Kinova Gen3, componente tau 7</summary><img src="https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/6-Dinamica/simbolico/kinova_gen3/tau_7.svg" alt="Kinova Gen3, componente tau 7"></details> |
+
+#### RNEA, CRBA y ABA
+
+Son algoritmos recursivos relacionados que calculan magnitudes distintas, no métodos de control:
+
+| Algoritmo | Entradas | Resultado | Ejemplo de uso en estos robots |
+|---|---|---|---|
+| RNEA | $q,\dot q,\ddot q$ y gravedad | $\tau$ por pasadas directa e inversa | Es la llamada de dinámica inversa descrita para cada robot; el CSV permite evaluar las entradas editables. |
+| CRBA | $q$ y parámetros inerciales | $M(q)$ mediante la inercia compuesta | Su matriz coincide con la calculada desde Euler–Lagrange y con la extracción de RNEA por aceleraciones unitarias. |
+| ABA | $q,\dot q,\tau$ y gravedad | $\ddot q$ mediante dinámica directa recursiva | Resuelve el balance $M\ddot q+c+g=\tau$ sin construir explícitamente la inversa de $M$. Las magnitudes del ejemplo se evalúan en el CSV. |
+
+Este apartado compara las salidas de Euler–Lagrange y Newton–Euler. RNEA, CRBA y ABA se caracterizan por sus entradas, pasos y magnitudes de salida; no se usa Pinocchio ni se implementa un controlador.
+
+#### Comparación entre Euler–Lagrange y Newton–Euler
+
+Los métodos describen la misma dinámica mediante operaciones distintas: derivadas de energías frente a balances locales recursivos. Las matrices $M$ son simétricas, y cada entrada y componente de $M,c,g,\tau$ tiene la misma forma al desarrollar seno y coseno. Los CSV mantienen bloques de salida separados para cada método y calculan las diferencias elemento a elemento. Con las entradas iniciales, estas diferencias son residuos de evaluación; si se modifica la tabla, se vuelven a calcular.
+
+La comparación se hace sobre $M$, $c$, $g$ y $\tau$, no solo sobre pares finales. En $M$ se revisan simetría y discrepancias entrada a entrada; para los vectores, se resta cada componente. Una diferencia puede revelar marcos, signo gravitatorio, unidad, parámetros inerciales o error de evaluación inconsistentes. La igualdad matemática no convierte las inercias estimadas del SCARA en medidas físicas.
+
+#### CSV simbólicos y evaluación editable
+
+- **SCARA RRP:** [dinamica_scara_rrp.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_scara_rrp.csv)
+- **UR5e:** [dinamica_ur5e.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_ur5e.csv)
+- **Kinova Gen3:** [dinamica_kinova_gen3.csv](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/dinamica_kinova_gen3.csv)
+- [Instrucciones para usar las hojas de cálculo](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Figuras/6-Dinamica/README.md)
+
+Cada CSV incluye la tabla editable de $q$, $\dot q$, $\ddot q$ y gravedad; bloques de $M,c,g,\tau$ calculados por cada método; y las diferencias entre salidas. Las fórmulas auxiliares son referencias de evaluación para que la hoja de cálculo gestione expresiones largas; la derivación y expansión trigonométrica se encuentran en la wiki y en los SVG.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Aplicar el tensor de inercia en su marco original | Rota el tensor al marco de cálculo y usa el centro de masa correcto. |
-| Incluir un cuerpo fijo a la base como si perteneciera a la cadena móvil | Comprueba qué articulaciones pueden producir velocidad en ese cuerpo. |
-| Comparar pares con estados diferentes | Reutiliza el mismo $q$, $\dot q$, $\ddot q$, gravedad y parámetros para ambas rutas. |
-| Esperar que ABA devuelva $M$ | ABA devuelve aceleraciones; CRBA calcula la matriz de masa. |
-| Llamar a $c$ “la matriz de Coriolis” | Aquí $c$ es el vector centrífugo/Coriolis; $C$ depende de la convención elegida. |
-| Tratar un resultado de simulación como identificación del robot real | Distingue coherencia matemática del modelo y calidad experimental de sus parámetros. |
+| Comparar métodos con marcos o inercias distintos | Comprueba cuerpos, centros de masa, tensores, gravedad y estado articular. |
+| Omitir términos centrífugos/Coriolis | Verifica que $c$ procede de las derivadas de $M$ o de la resta de llamadas RNEA. |
+| Comparar una matriz $C$ arbitraria en vez del vector $c$ | Compara $c$; distintas convenciones de $C$ pueden producir el mismo $C\dot q$. |
+| Tratar como exactas las inercias estimadas del SCARA | Identifica el resultado como ilustrativo y distingue consistencia algebraica de precisión experimental. |
+| Leer el CSV sin evaluar sus fórmulas | Ábrelo en una hoja de cálculo y cambia una entrada para comprobar su propagación. |
 
 #### 💡 Resumen
 
-Euler–Lagrange construye $M,c,g$ desde energías y derivadas; Newton–Euler propaga movimientos y wrenches para producir los pares. En los tres estados escogidos, ambas rutas coinciden en $\tau$ dentro de la precisión numérica. RNEA calcula pares, CRBA calcula $M$ y ABA calcula aceleraciones.
+Euler–Lagrange obtiene $M,c,g$ a partir de energías y derivadas; Newton–Euler usa llamadas recursivas y calcula directamente los pares. Para los tres robots se muestran expresiones simbólicas con $\sin(q_i)$ y $\cos(q_i)$; los CSV mantienen bloques de salida separados y recalculan sus diferencias al cambiar las entradas.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Compensación por gravedad](#s7-1) | Utilizará $g(q)$ calculado aquí. |
-| [Control de trayectorias](#a8) | Usará posteriormente la relación dinámica entre movimiento y pares. |
+| [Compensación por gravedad](#s7-1) | Consumirá el vector simbólico $g(q)$ calculado aquí. |
+| [Control de trayectorias](#a8) | Usará posteriormente la ecuación dinámica; el control no se desarrolla en este apartado. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, 8.1: formulación de Lagrange](https://modernrobotics.northwestern.edu/nu-gm-book-resource/chapter-8-1-lagrangian-formulation-of-dynamics-part-1-of-2/) | Derivación energética y ecuaciones de movimiento. |
-| [Modern Robotics, 8.5: dinámica directa de cadenas abiertas](https://modernrobotics.northwestern.edu/nu-gm-book-resource/8-5-forward-dynamics-of-open-chains/) | Relación entre dinámica inversa, matriz de masa y aceleración. |
-| [Roy Featherstone, documentación de Spatial Vector Dynamics](https://royfeatherstone.org/spatial/v1/documentation.html) | Definición operativa de RNEA, CRBA y ABA. |
+| [Modern Robotics, 8.1: formulación de Lagrange](https://modernrobotics.northwestern.edu/nu-gm-book-resource/chapter-8-1-lagrangian-formulation-of-dynamics-part-1-of-2/) | Derivación energética, matriz de masa y ecuaciones de movimiento. |
+| [Modern Robotics, capítulo 8: dinámica de cadenas abiertas](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Dinámica inversa, Newton–Euler y dinámica directa. |
+| [Roy Featherstone, documentación de Spatial Vector Dynamics](https://royfeatherstone.org/spatial/v1/documentation.html) | Entradas y salidas de RNEA, CRBA y ABA. |
 
 ## <a id="a7"></a>7. Compensación por gravedad
 
