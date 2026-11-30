@@ -579,6 +579,94 @@ En los tres brazos se recibió el estado del modelo y se publicó una matriz con
 
 El número de columnas se obtiene de los joints móviles de la cadena, no del nombre del robot. Por eso los modelos seleccionados producen matrices de $6\times3$ para SCARA RRP, $6\times6$ para UR5e y $6\times7$ para Kinova Gen3.
 
+#### 9. Resolver la MCI iterativa desde el URDF
+
+El Trabajo Final reutiliza el método DLS iterativo explicado en [3.2](Cinematica-y-restricciones#s3-2), pero construye la cinemática y el Jacobiano directamente desde la cadena URDF seleccionada. No usa una tabla DH particular de SCARA, UR5e o Gen3 ni carga una matriz MCI ya calculada. La pose objetivo se configura como $[x,y,z,\mathrm{roll},\mathrm{pitch},\mathrm{yaw}]$ respecto a `base_link`; sus unidades son metros y radianes. La semilla de la iteración es la postura actual recibida desde `/joint_states`.
+
+Para cada iteración, el MCD directo del URDF produce $T(q)$ y el nodo forma el error de pose en el marco base:
+
+$$
+e(q)=\begin{bmatrix}p_d-p(q)\\ \mathrm{Log}\left(R_dR(q)^T\right)^\vee\end{bmatrix},\qquad
+W=\mathrm{diag}(1,1,1,s_R,s_R,s_R).
+$$
+
+La primera parte está en metros y la segunda es el vector eje-ángulo de la rotación relativa, en radianes. Como ambos bloques tienen unidades distintas, $s_R$ —`orientation_scale` en metros por radián— determina su peso relativo. Se usa el Jacobiano geométrico $J(q)$ calculado desde URDF, se resuelve el sistema amortiguado y se actualiza la postura:
+
+$$
+\Delta q=J_W^T\left(J_WJ_W^T+\lambda^2I\right)^{-1}e_W,\qquad
+J_W=WJ(q),\quad e_W=We(q),\quad q_{k+1}=q_k+\Delta q.
+$$
+
+La amortiguación $\lambda$ reduce pasos inestables cerca de singularidades. El nodo limita la magnitud de cada paso, prueba pasos progresivamente menores cuando el error no mejora y recorta las candidatas a los límites de posición declarados en el URDF. Guarda la postura con menor error ponderado encontrada; así, si no converge, no descarta la mejor aproximación alcanzada.
+
+La alcanzabilidad se decide con dos criterios separados: error de posición bajo su tolerancia y error angular bajo la suya. Si ambos se cumplen, informa `ALCANZADA`; de lo contrario, envía a Gazebo la mejor configuración y reporta `NO ALCANZADA` junto a los errores residuales. En SCARA se mantienen los seis componentes del objetivo: como su estructura no proporciona orientación arbitraria, roll y pitch incompatibles permanecen como error y pueden hacer que la pose completa se declare inalcanzable. El residuo no demuestra por sí solo una imposibilidad geométrica: también puede deberse a límites, singularidades o a un mínimo local. La pose final se vuelve a calcular con el estado articular publicado por Gazebo para comprobar lo que realmente se aplicó.
+
+El nodo y sus parámetros son generales: el número y tipo de juntas se obtienen de la cadena entre `base_link` y el `tip_link` configurado. El Gen3 redundante parte de la postura actual, que ayuda a seleccionar una solución cercana; en esta versión no se añade un objetivo secundario en el espacio nulo.
+
+#### Ejecución del MCI desde URDF
+
+En [`ik.yaml`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_ik/config/ik.yaml) se elige el robot, el `tip_link`, la pose y las tolerancias. El lanzamiento [`ik.launch.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_ik/launch/ik.launch.py) inicia Gazebo, el puente de estados, los nodos de MCD y Jacobiano y el nodo de MCI. El plugin aplica el resultado mediante un salto articular instantáneo; el seguimiento temporal de una trayectoria queda para control.
+
+Los componentes centrales son [`inverse_kinematics.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/inverse_kinematics.py), que calcula la solución DLS, y [`ik_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_ik/manipulator_ik/ik_node.py), que toma el objetivo y la semilla de ROS, envía la solución a Gazebo e informa el error de la pose medida.
+
+Si vence el plazo de verificación, pero ya se recibió la configuración completa de los joints, el nodo calcula el residuo usando el último `/joint_states` disponible y lo comunica como `NO ALCANZADA`. Si ni siquiera se recibió la cadena articular completa, informa el timeout de recepción; no inventa una pose medida.
+
+#### Resultados de comprobación en Gazebo
+
+Se realizaron dos pruebas por robot: una pose completa dentro de su espacio de trabajo y otra que el modelo no pudo alcanzar. En todos los casos se partió de la configuración inicial publicada por Gazebo, se resolvió la MCI desde el URDF y se aplicó de una vez la solución —o la mejor aproximación— mediante el plugin. Después se leyó de nuevo `/joint_states` y se evaluó la pose con la FK del mismo URDF.
+
+La posición objetivo se expresa en metros y el RPY en radianes, ambos en `base_link`. Una solución solo se marca `ALCANZADA` si cumple simultáneamente $10^{-4}\,\mathrm{m}$ de tolerancia de posición y $10^{-3}\,\mathrm{rad}$ de orientación. En los casos fallidos se deja la configuración de menor error ponderado que encontró DLS. El residuo medido es el error entre el objetivo y la pose reconstruida desde el estado articular recibido de Gazebo.
+
+##### SCARA RRP
+
+**Caso alcanzable.** Objetivo $[x,y,z,\mathrm{roll},\mathrm{pitch},\mathrm{yaw}] = [0.451351,\,0.091493,\,-0.120000,\,0,\,0,\,-0.200000]$. El solver obtuvo aproximadamente $q=[0.599996,\,-0.799996,\,0.1199999]$ rad, rad y m. Gazebo confirmó `ALCANZADA` con error medido $9.748\times10^{-6}\,\mathrm{m}$ y $2.662\times10^{-7}\,\mathrm{rad}$.
+
+![SCARA RRP: objetivo alcanzable resuelto y verificado en Gazebo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/scara-alcanzable.png)
+
+**Caso inalcanzable.** Para que la dirección de la mejor aproximación se aprecie en la imagen, se pidió el punto $[x,y,z]=[10,\,10,\,-5]\,\mathrm{m}$, fuera del espacio de trabajo del SCARA. La orientación deseada se alineó con la dirección horizontal del punto: RPY $[0,\,0,\,\pi/4]$ rad. El solver conservó aproximadamente $q=[0.785397,\,0.000001,\,0.245]$: la primera junta apunta a $45^\circ$, la segunda queda casi extendida y la prismática alcanza su límite superior de $0.245\,\mathrm{m}$. La captura muestra ahora el giro de la cadena. Gazebo confirmó `NO ALCANZADA`, con residuo de posición $14.4471\,\mathrm{m}$ y orientación $5.16191\times10^{-8}\,\mathrm{rad}$. La pose se puede repetir con [`scara_inalcanzable.yaml`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_ik/config/scara_inalcanzable.yaml).
+
+![SCARA RRP: mejor aproximación ante un objetivo inalcanzable](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/scara-inalcanzable.png)
+
+El nodo informó exactamente:
+
+```text
+NO ALCANZADA en Gazebo: no se llegó dentro de las tolerancias. Error residual medido=14.4471 m, 5.16191e-08 rad. El residuo puede deberse a límites, geometría, singularidad o convergencia local; el cálculo no prueba por sí solo cuál es la causa.
+```
+
+##### UR5e
+
+**Caso alcanzable.** Objetivo $[0.615346,\,0.373323,\,0.578643,\,1.055402,\,0.658338,\,2.467309]$. La solución fue aproximadamente $q=[0.2499995,\,-1.1000043,\,0.9000104,\,-0.4500137,\,0.7000003,\,-0.1999936]$ rad. Gazebo confirmó `ALCANZADA` con error medido $1.249\times10^{-5}\,\mathrm{m}$ y $1.290\times10^{-5}\,\mathrm{rad}$.
+
+![UR5e: objetivo alcanzable resuelto y verificado en Gazebo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/ur5e-alcanzable.png)
+
+**Caso inalcanzable.** Objetivo $[0,\,1.50,\,0.60,\,0,\,0,\,1.570796]$. La mejor aproximación obtenida fue $q=[1.400593,\,-0.258838,\,0.007966,\,-1.030320,\,1.630693,\,-1.215818]$ rad. Gazebo midió un residuo de $0.600671\,\mathrm{m}$ y $0.343692\,\mathrm{rad}$.
+
+![UR5e: mejor aproximación ante un objetivo inalcanzable](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/ur5e-inalcanzable.png)
+
+El nodo informó exactamente:
+
+```text
+NO ALCANZADA en Gazebo: no se llegó dentro de las tolerancias. Error residual medido=0.600671 m, 0.343692 rad. El residuo puede deberse a límites, geometría, singularidad o convergencia local; el cálculo no prueba por sí solo cuál es la causa.
+```
+
+##### Kinova Gen3
+
+**Caso alcanzable.** Objetivo $[-0.120092,\,-0.176196,\,1.066756,\,0.222814,\,0.697866,\,-0.426098]$. La solución fue aproximadamente $q=[0.018826,\,-0.559172,\,0.403284,\,0.696014,\,0.204758,\,0.497652,\,0.000226]$ rad. Gazebo confirmó `ALCANZADA` con error medido $1.327\times10^{-5}\,\mathrm{m}$ y $7.461\times10^{-6}\,\mathrm{rad}$.
+
+![Kinova Gen3: objetivo alcanzable resuelto y verificado en Gazebo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/kinova-gen3-alcanzable.png)
+
+**Caso inalcanzable.** Objetivo $[0,\,1.50,\,1.20,\,0,\,0,\,1.570796]$. La mejor aproximación fue $q=[1.577484,\,-0.963171,\,-1.094960,\,-0.062860,\,-2.164877,\,-0.387342,\,0.179118]$ rad. El residuo medido en Gazebo fue $0.878629\,\mathrm{m}$ y $0.609746\,\mathrm{rad}$.
+
+![Kinova Gen3: mejor aproximación ante un objetivo inalcanzable](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/kinova-gen3-inalcanzable.png)
+
+El nodo informó exactamente:
+
+```text
+NO ALCANZADA en Gazebo: no se llegó dentro de las tolerancias. Error residual medido=0.878629 m, 0.609746 rad. El residuo puede deberse a límites, geometría, singularidad o convergencia local; el cálculo no prueba por sí solo cuál es la causa.
+```
+
+Los casos inalcanzables muestran la respuesta del solver ante estos objetivos concretos y las restricciones de cada URDF. Un residuo distinto de cero no demuestra por sí solo la causa física ni constituye una prueba general de la frontera del espacio de trabajo. Las seis imágenes son capturas estáticas del resultado final, no vídeos ni una trayectoria temporal.
+
 ### Vídeos de la demostración
 
 En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2 los marcos articulares calculados por el MCD.
