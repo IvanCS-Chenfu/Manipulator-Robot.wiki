@@ -40,33 +40,48 @@ flowchart LR
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Modern Robotics, cap. 8: Dynamics of Open Chains](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Formulación de Lagrange, matriz de masa, Newton–Euler y dinámica de cadenas abiertas |
-| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | RNEA, CRBA, ABA y sus entradas/salidas principales |
+| [Roy Featherstone, Spatial Vector and Rigid-Body Dynamics Functions](https://royfeatherstone.org/spatial/v1/documentation.html) | Entradas y salidas de RNEA, CRBA y ABA en árboles cinemáticos |
 
 ### <a id="s6-1"></a>6.1. Ecuación dinámica y significado de sus términos
 
-La cinemática describe relaciones entre postura y movimiento. La dinámica incorpora masas, inercias, gravedad y fuerzas. Para un manipulador rígido, fijo a una base y con $n$ variables articulares, una forma común de expresar la dinámica es
+La cinemática describe relaciones entre postura y movimiento. La dinámica incorpora masas, inercias y gravedad. Para un manipulador rígido, fijo a una base y con $n$ variables articulares, la forma que usaremos en este apartado es
 
 $$
-M(q)\ddot q + c(q,\dot q) + g(q) = \tau + J(q)^T W_{ext}.
+M(q)\ddot q + c(q,\dot q) + g(q) = \tau.
 $$
 
-Aquí $\tau$ son los pares/fuerzas aplicados por los actuadores; $M(q)$ es la matriz de masa; $c(q,\dot q)$ agrupa términos centrífugos y de Coriolis; $g(q)$ es la contribución gravitatoria; $W_{ext}$ es el wrench externo que actúa sobre el robot, y $J$ debe usar marco y orden de componentes compatibles con dicho wrench. Si se modela fricción, puede añadirse como término aparte, con el signo definido según la convención de movimiento.
+Aquí $\tau$ es el vector de pares y fuerzas generalizados en las articulaciones; $M(q)$ es la matriz de masa; $c(q,\dot q)$ es el vector de términos de velocidad, que agrupa efectos centrífugos y de Coriolis; y $g(q)$ es el vector gravitatorio. En la convención elegida, $g(q)$ es el par que compensa la gravedad cuando $\dot q=0$ y $\ddot q=0$.
 
-La organización exacta de términos no es única: existen distintas matrices $C(q,\dot q)$ que representan el mismo vector $c=C\dot q$. Comparar una matriz $C$ entre implementaciones puede ser engañoso; suele ser más útil comparar el vector dinámico y los pares resultantes.
+El apartado compara modelos de cuerpo rígido con gravedad fija. Los cálculos principales no incluyen fricción ni fuerzas externas; ambas pueden aparecer en modelos más completos, pero no se incorporan a los CSV de esta unidad. El término $c$ se comparará como vector. Aunque a veces se escribe $c=C(q,\dot q)\dot q$, la matriz $C$ no es única si no se fija una convención, así que comparar sus entradas sin definirla no sería una comparación justa.
 
 #### Qué representa cada término
 
-- $M(q)\ddot q$: esfuerzo asociado a acelerar el brazo; depende de cómo se distribuye la masa y de la postura.
-- $c(q,\dot q)$: acoplamientos que aparecen durante el movimiento por velocidades articulares.
+- $M(q)\ddot q$: parte del par asociada a la aceleración articular; depende de la postura y de la distribución de masa.
+- $c(q,\dot q)$: contribución que aparece por las velocidades y el acoplamiento entre enlaces.
 - $g(q)$: esfuerzo requerido para compensar el peso en esa postura.
-- $J^TW_{ext}$: contribución generalizada de una fuerza/par externo aplicada en el efector, con convención de marco y signo declarada.
-- $\tau$: entrada generalizada del actuador en coordenadas articulares; no equivale necesariamente a una orden que el hardware pueda ejecutar sin saturación o dinámica de actuador.
+- $\tau$: esfuerzo generalizado que corresponde a ese estado y movimiento en el modelo.
+
+La ecuación se puede evaluar en ambos sentidos. En dinámica inversa se conocen $q$, $\dot q$ y $\ddot q$ y se calcula $\tau$. En dinámica directa se conocen $q$, $\dot q$ y $\tau$ y se despeja $\ddot q$.
+
+#### Formulación de Euler–Lagrange
+
+La formulación de Euler–Lagrange parte de la energía cinética $T(q,\dot q)$ y la energía potencial $U(q)$. Su Lagrangiano es $L=T-U$ y las ecuaciones articulares son
+
+$$
+\frac{d}{dt}\left(\frac{\partial L}{\partial \dot q}\right)-\frac{\partial L}{\partial q}=\tau.
+$$
+
+Al desarrollar estas derivadas se agrupan los términos que multiplican a $\ddot q$ en $M(q)$, los términos que dependen de la velocidad en $c(q,\dot q)$ y los derivados de la energía potencial en $g(q)$. Este camino muestra de dónde surge la estructura de la ecuación, aunque las expresiones simbólicas se hacen extensas al aumentar el número de articulaciones.
+
+#### Formulación de Newton–Euler
+
+Newton–Euler aplica los balances de fuerza y momento a cada cuerpo rígido. En una cadena, la recursión propaga velocidades y aceleraciones desde la base hacia el efector; después propaga las fuerzas y momentos desde los cuerpos terminales hacia la base, proyectando cada resultante sobre su articulación para obtener $\tau$. Con las mismas inercias, gravedad, configuración y velocidades, debe describir la misma dinámica que Euler–Lagrange.
 
 #### Qué datos necesita el modelo
 
 La cinemática necesita la estructura y geometría articular. La dinámica requiere además masa, centro de masa y tensor de inercia de los cuerpos, así como el vector de gravedad y las variables de estado pertinentes. Estos parámetros pueden ser medidos, estimados o simplificados; una simulación con inercias aproximadas sirve para probar consistencia del algoritmo, no para certificar el comportamiento de un robot real.
 
-El paquete de simulación inspeccionado documenta que las inercias del SCARA se aproximaron a partir de geometría simplificada; ese caso deberá etiquetarse como estimación y no usarse como verdad física.
+Los ejemplos usarán los parámetros inerciales de los modelos actuales de simulación. Las inercias del SCARA se aproximaron a partir de geometría simplificada; ese caso se etiqueta como estimación y no se presenta como verdad física. Para que la comparación entre métodos sea interpretable, ambos recibirán exactamente los mismos parámetros, $q$, $\dot q$, $\ddot q$ y vector de gravedad.
 
 #### ⚠️ Errores frecuentes
 
@@ -74,57 +89,67 @@ El paquete de simulación inspeccionado documenta que las inercias del SCARA se 
 |---|---|
 | Calcular dinámica solo con geometría cinemática | Comprueba masas, centros de masa, inercias y gravedad antes de ejecutar el cálculo. |
 | Confundir un par de gravedad con un par de movimiento | A velocidad/aceleración cero puede existir esfuerzo de sostén distinto de cero. |
-| Usar una convención de wrench distinta a la de J | Documenta marco, orden fuerza/momento y signo de la interacción. |
+| Comparar una matriz $C$ sin fijar cómo se construyó | Compara el vector $c$ o declara la definición de $C$ y úsala en ambos métodos. |
 | Afirmar fidelidad física porque Gazebo acepta el modelo | Separa validación matemática, estabilidad numérica y validez de parámetros reales. |
-| Comparar únicamente matrices $C$ | Compara $c(q,\dot q)$ o el par inverso calculado bajo los mismos datos. |
+| Comparar métodos con entradas o inercias distintas | Fija los estados, unidades, marcos, gravedad y parámetros antes de evaluar discrepancias. |
 
 #### 💡 Resumen
 
-El modelo dinámico relaciona pares, movimiento, gravedad e interacción externa. Sus resultados solo son tan fiables como los parámetros inerciales y las convenciones que recibió.
+El modelo dinámico relaciona pares, movimiento y gravedad. Sus resultados solo son tan fiables como los parámetros inerciales y las convenciones que recibió.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
 | [Compensación por gravedad](#a7) | Usa el término $g(q)$ para sostener una postura. |
-| [Contacto y wrench externo](Interaccion-y-validacion#s9-1) | Añade fuerzas y pares del entorno al modelo. |
-| [Comparación con Pinocchio](Interaccion-y-validacion#s12-1) | Contrasta términos del modelo bajo una misma convención. |
+| [Contacto y wrench externo](Interaccion-y-validacion#s9-1) | Amplía más adelante la ecuación con fuerzas y pares del entorno. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Ecuación dinámica de cadenas abiertas, inercias y términos generalizados. |
+| [Modern Robotics, 8.1: formulación de Lagrange](https://modernrobotics.northwestern.edu/nu-gm-book-resource/chapter-8-1-lagrangian-formulation-of-dynamics-part-1-of-2/) | Derivación energética, estructura de la ecuación y diferencia entre dinámica directa e inversa. |
+| [Modern Robotics, 8.5: dinámica directa de cadenas abiertas](https://modernrobotics.northwestern.edu/nu-gm-book-resource/8-5-forward-dynamics-of-open-chains/) | Uso de la dinámica inversa para construir $M$, aislar términos y resolver aceleraciones. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código, paquete de dinámica:** validar datos de masa/inercia y calcular el vector dinámico para $q,\dot q,\ddot q$, con gravedad y wrench opcional.
-- **TODO — Diagrama:** mostrar cómo aceleración, velocidad, gravedad y fuerza externa contribuyen al par requerido.
-- **TODO — Vídeo:** comparar comandos para una postura sostenida y para el mismo brazo en movimiento, indicando que los parámetros SCARA son estimados.
+- **TODO — Ejemplos y CSV de dinámica:** resolver un estado numérico común con Euler–Lagrange y Newton–Euler para SCARA, UR5e y Gen3; mostrar las matrices y vectores comparables y permitir cambiar $q$, $\dot q$ y $\ddot q$.
+- **TODO — Diagrama:** contrastar el recorrido desde energía de Euler–Lagrange con la propagación de movimientos y fuerzas de Newton–Euler.
 
 ### <a id="s6-2"></a>6.2. Matriz de masa y algoritmos de dinámica
 
-La matriz $M(q)$ describe cómo las aceleraciones articulares se relacionan con pares inerciales. En un modelo rígido físico válido suele ser simétrica; propiedades como definitud positiva se comprueban bajo las condiciones y grados de libertad del modelo considerado.
+La matriz $M(q)$ describe cómo las aceleraciones articulares se relacionan con los pares inerciales. Para una configuración dada es cuadrada de tamaño $n\times n$; en los ejemplos tendrá dimensiones $3\times3$, $6\times6$ y $7\times7$. En un modelo rígido bien formado es simétrica, propiedad útil para detectar errores de cálculo o de transformación de inercias.
 
 #### Formulación y algoritmos
 
-La formulación de Lagrange deriva ecuaciones de movimiento desde energías cinética y potencial. Es útil para entender la estructura de la ecuación, aunque la expresión simbólica se puede volver extensa al crecer el número de articulaciones.
+Euler–Lagrange es una formulación energética de las ecuaciones, mientras que Newton–Euler obtiene las mismas relaciones a partir de balances de cuerpo rígido. Ninguna cambia la física descrita; difieren en cómo se organiza el cálculo.
 
-La formulación recursiva de Newton–Euler combina balances de fuerza y momento a lo largo de la cadena. Puede calcular dinámica inversa eficientemente: dado estado y aceleración deseada, determina pares requeridos. Otros algoritmos recursivos calculan la matriz de masa o dinámica directa.
+Para distinguir las operaciones se usarán los nombres de sus algoritmos:
 
-Pinocchio documenta, entre otros, RNEA para dinámica inversa, CRBA para matriz de inercia articular y ABA para dinámica directa. En el Trabajo Final se implementarán cálculos propios para los objetivos definidos y se contrastarán con estas salidas; no se usará Pinocchio dentro del backend propio.
+| Algoritmo | Entradas principales | Salida | Papel en la comparación |
+|---|---|---|---|
+| RNEA (Recursive Newton–Euler Algorithm) | $q$, $\dot q$, $\ddot q$, gravedad | $\tau$ | Dinámica inversa; permite aislar gravedad, velocidad y columnas de $M$. |
+| CRBA (Composite Rigid Body Algorithm) | $q$ y parámetros inerciales | $M(q)$ | Construye la matriz de masa directamente por composición de cuerpos. |
+| ABA (Articulated Body Algorithm) | $q$, $\dot q$, $\tau$, gravedad | $\ddot q$ | Resuelve dinámica directa sin formar e invertir explícitamente toda $M$. |
+
+RNEA y CRBA pueden calcularse por rutas distintas y compararse con los resultados obtenidos por Euler–Lagrange. ABA no produce una matriz: entrega aceleraciones. Su ejemplo numérico se comprobará insertando esas aceleraciones en la ecuación dinámica y verificando que se recupera el par aplicado.
+
+También se puede construir $M$ columna a columna mediante $n$ llamadas a dinámica inversa, imponiendo velocidad y gravedad nulas y una aceleración unitaria cada vez. Para separar el resto de términos se usa una llamada con aceleración nula; el caso en reposo aísla $g$, y restar ese resultado del caso con velocidad no nula aísla el vector $c$. Este procedimiento permite una comparación entrada a entrada sin inventar una matriz de Coriolis única.
 
 #### Lectura y verificación de inercias
 
 El tensor de inercia debe estar referido a un marco y un punto definidos. Si el centro de masa no coincide con el origen del enlace, hay que incluir su transformación. El algoritmo debe validar simetría numérica, valores finitos, unidades y estructura requerida; la plausibilidad física exige más que poder parsear XML.
 
-Para separar errores, se pueden comprobar casos sencillos: una articulación aislada, gravedad desactivada, velocidad cero y aceleración conocida. Después se incrementa la complejidad y se contrasta con Pinocchio usando exactamente el mismo modelo y gravedad.
+Para separar errores, se pueden comprobar casos sencillos: una articulación aislada, velocidad cero y aceleración conocida. Después se incrementa la complejidad y se comparan Euler–Lagrange y Newton–Euler con exactamente el mismo modelo, entradas y gravedad.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
 | Interpretar el tensor respecto al marco equivocado | Documenta origen y orientación del marco inercial y transforma el tensor cuando corresponda. |
+| Tratar RNEA, CRBA y ABA como tres formulaciones físicas | Identifica qué magnitud calcula cada algoritmo y qué formulación organiza sus ecuaciones. |
+| Afirmar que ABA calcula una matriz de masa | ABA devuelve aceleraciones; CRBA devuelve $M(q)$. |
+| Interpretar una diferencia entre matrices como diferencia entre leyes físicas | Comprueba primero entradas, marcos, unidades, parámetros y tolerancias numéricas. |
 | Usar masas estimadas como parámetros calibrados | Etiqueta procedencia y limita las conclusiones de simulación. |
 | Mezclar grados, radianes, gramos o milímetros con unidades SI | Normaliza unidades en la entrada y valida magnitudes. |
 | Esperar que la matriz de masa sea constante | Evalúa $M(q)$ en varias configuraciones. |
@@ -132,28 +157,27 @@ Para separar errores, se pueden comprobar casos sencillos: una articulación ais
 
 #### 💡 Resumen
 
-Lagrange ayuda a interpretar la ecuación; Newton–Euler y algoritmos recursivos permiten calcularla en cadenas articuladas. Los datos inerciales y sus marcos deben validarse antes de comparar resultados.
+Euler–Lagrange y Newton–Euler describen la misma dinámica mediante derivaciones diferentes. RNEA, CRBA y ABA calculan pares, matriz de masa y aceleraciones, respectivamente. La comparación debe usar parámetros y entradas comunes y contrastar magnitudes definidas de forma equivalente.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Modelo común del Trabajo Final](Interaccion-y-validacion#trabajo-final) | El proyecto integrador leerá los datos del modelo para construir la dinámica. |
 | [Compensación por gravedad](#s7-1) | Es un caso especial del cálculo de pares requeridos. |
-| [Pinocchio: algoritmos](Interaccion-y-validacion#s12-1) | Define la referencia de comparación para RNEA y CRBA. |
+| [Control de trayectorias](#a8) | Usará después el modelo para relacionar el movimiento con los pares articulares. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Formulaciones de Lagrange y Newton–Euler y dinámica de cadenas. |
-| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Roles de RNEA, CRBA y ABA. |
+| [Roy Featherstone, Spatial Vector and Rigid-Body Dynamics Functions](https://royfeatherstone.org/spatial/v1/documentation.html) | Definición operativa de la dinámica inversa con Newton–Euler, la matriz de masa y la dinámica directa recursiva. |
+| [Modern Robotics, 8.5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/8-5-forward-dynamics-of-open-chains/) | Construcción de la matriz de masa a partir de dinámica inversa y resolución de dinámica directa. |
 
 #### 🔧 Recursos prácticos pendientes
 
-- **TODO — Código:** generar $M(q)$ y dinámica inversa con algoritmos propios, añadir pruebas de propiedades numéricas y comparar con Pinocchio.
-- **TODO — Tabla:** enumerar parámetros requeridos por algoritmo, unidad, significado físico e hipótesis si se usan valores estimados o simplificados.
-- **TODO — Vídeo:** mostrar cómo cambia una matriz o un par con la postura y aislar un error de marco inercial.
+- **TODO — Tres CSV calculables:** uno por robot, con celdas de entrada para $q$, $\dot q$, $\ddot q$ y gravedad; presentar bloques de Euler–Lagrange, Newton–Euler/RNEA y resultados comparados para $M$, $c$, $g$ y $\tau$.
+- **TODO — Ejemplos numéricos:** desarrollar paso a paso el caso de cada brazo y añadir casos acotados de RNEA, CRBA y ABA que ilustren sus entradas, salidas y relación con la ecuación de movimiento.
+- **TODO — Tabla:** enumerar parámetros requeridos por algoritmo, unidad, significado físico y limitaciones de los valores estimados o simplificados.
 
 ## <a id="a7"></a>7. Compensación por gravedad
 
