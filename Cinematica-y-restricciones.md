@@ -49,7 +49,7 @@ flowchart LR
 |---|---|
 | [Modern Robotics, cap. 6: Inverse Kinematics](https://modernrobotics.northwestern.edu/nu-gm-book-resource/inverse-kinematics-of-open-chains/) | Existencia de soluciones múltiples, solución geométrica 2R, enfoque analítico y método numérico iterativo |
 | [Hawkins, *Analytic Inverse Kinematics for the Universal Robots UR-5/UR-10 Arms*](https://repository.gatech.edu/server/api/core/bitstreams/e56759bc-92c8-43df-aa62-0dc47581459d/content) | Descomposición geométrica y ramas analíticas para la familia geométrica UR |
-| [ROS-Industrial, `ur_kin.cpp`](https://github.com/ros-industrial/universal_robot/blob/noetic-devel/ur_kinematics/src/ur_kin.cpp) | Ecuaciones cerradas de hombro, muñeca y triángulo plano; la adaptación usa los parámetros UR5e locales y se valida con la FK del URDF. |
+| [ROS-Industrial, `ur_kin.cpp`](https://github.com/ros-industrial/universal_robot/blob/noetic-devel/ur_kinematics/src/ur_kin.cpp) | Ecuaciones cerradas de hombro, muñeca y triángulo plano, adaptadas a los parámetros DH1 fijados para el UR5e del ejercicio. |
 | [Kinova Gen3 User Guide, tabla 94](https://www.kinovarobotics.com/uploads/User-Guide-Gen3-R07.pdf) | Geometría DH del Gen3 de 7 DoF, descrito por Kinova como robot con muñeca esférica |
 | [Fernández, Ros y Querol, *Closed-form solutions for the inverse kinematics of serial robots using conformal geometric algebra*](https://upcommons.upc.edu/bitstream/handle/2117/381531/2109.12411.pdf?sequence=1) | Estrategias geométricas cerradas para manipuladores seriales con muñeca esférica de 6 y 7 DoF, incluida la redundancia |
 | [Universal Robots, parámetros de cinemática UR5e](https://github.com/UniversalRobots/Universal_Robots_ROS2_Description/blob/rolling/config/ur5e/default_kinematics.yaml) | Offsets nominales de muñeca del modelo UR5e; el eje de muñeca 2 incorpora el desplazamiento lateral de $0.0997\,\mathrm{m}$ usado en la comprobación de concurrencia. |
@@ -142,7 +142,7 @@ La propiedad **simplifica las ecuaciones**, pero no garantiza por sí sola una s
 
 Esto no impide una solución analítica o geométrica. En el UR5e, la derivación específica de la familia UR aprovecha los ejes J2–J4 paralelos: obtiene primero ramas de hombro y muñeca y reduce el resto a un problema geométrico plano de tres revolutas, tratando aparte las singularidades. La solución debe seguir los offsets, marcos y ceros DH1 del modelo local, y cada candidata se valida con el MCD. La derivación de Hawkins presenta este tipo de solución para UR-5/UR-10; su aplicación al UR5e se comprueba con los parámetros de la tabla usada aquí.
 
-**Kinova Gen3.** Kinova describe el modelo nominal de siete ejes como una muñeca esférica y proporciona sus parámetros DH. En la cadena URDF local, los tres últimos ejes se apartan de una concurrencia matemática exacta unos $0.175\,\mathrm{mm}$ (distancia máxima al punto de mínimos cuadrados calculada desde la cadena expandida). Para una demostración con tolerancia submilimétrica se puede usar el desacoplo como aproximación y verificar el residuo completo; si se exige una tolerancia menor, hay que resolver la pose completa sin imponer esa separación. La pose deja una variable redundante: el método geométrico fija/explora una característica adicional de la postura del brazo —en el código se usa la semilla y un paso de mínimo cambio—, coloca el centro y luego resuelve la orientación. Esta desviación del modelo, los límites y las singularidades forman parte del diagnóstico.
+**Kinova Gen3.** Kinova describe el modelo nominal de siete ejes como una muñeca esférica y proporciona sus parámetros DH. Al comparar la geometría nominal con la cadena del modelo local, los tres últimos ejes se apartan de una concurrencia matemática exacta unos $0.175\,\mathrm{mm}$ (distancia máxima al punto de mínimos cuadrados). Para una demostración con tolerancia submilimétrica se puede usar el desacoplo como aproximación y verificar el residuo completo; si se exige una tolerancia menor, hay que resolver la pose completa sin imponer esa separación. La pose deja una variable redundante: el método geométrico fija/explora una característica adicional de la postura del brazo —en el código se usa la semilla y un paso de mínimo cambio—, coloca el centro y luego resuelve la orientación. Esta desviación del modelo, los límites y las singularidades forman parte del diagnóstico.
 
 La disponibilidad prevista queda resumida así:
 
@@ -235,38 +235,39 @@ El MCI busca configuraciones que reproduzcan una posición o pose objetivo. Pued
 
 #### 🧪 Comparación de métodos en Gazebo
 
-Para cada robot se mantuvo el mismo objetivo cartesiano al comparar sus métodos; únicamente cambiaron el algoritmo y, en Gen3 para los métodos iterativos, la semilla inicial. Cada candidato se aplicó como un salto instantáneo, sin trayectoria, y se leyó después desde `/joint_states`. Las capturas que siguen muestran una ejecución representativa del método que aprovecha la estructura de cada brazo.
+Para cada robot se mantuvo el mismo objetivo cartesiano al comparar los métodos; se seleccionaron las semillas y tolerancias propias de cada solver. Cada candidato se aplicó como un salto instantáneo, sin trayectoria, y se leyó después desde `/joint_states`. Las capturas que siguen muestran una ejecución representativa del método que aprovecha la estructura de cada brazo.
 
 | Robot | Método | Resultado | Error de posición | Error de orientación |
 |---|---|---:|---:|---:|
 | SCARA RRP | Geométrico | 2 ramas candidatas | $0$ m | $5.55\times10^{-17}$ rad |
 | SCARA RRP | Pseudoinversa | 4 iteraciones | $7.86\times10^{-5}$ m | $2.46\times10^{-4}$ rad |
 | SCARA RRP | DLS | 6 iteraciones | $1.54\times10^{-5}$ m | $4.49\times10^{-5}$ rad |
-| UR5e | Analítico cerrado | 8 ramas candidatas | $4.61\times10^{-11}$ m | $2.67\times10^{-10}$ rad |
+| UR5e | Analítico cerrado | 8 ramas candidatas | $2.56\times10^{-7}$ m | $4.26\times10^{-6}$ rad |
 | UR5e | Pseudoinversa | 7 iteraciones | $1.26\times10^{-7}$ m | $4.36\times10^{-8}$ rad |
 | UR5e | DLS | 8 iteraciones | $9.97\times10^{-5}$ m | $7.86\times10^{-4}$ rad |
-| Kinova Gen3 | Desacoplo de muñeca nominal | 2 iteraciones | $5.45\times10^{-7}$ m | $4.98\times10^{-7}$ rad |
+| Kinova Gen3 | Desacoplo de muñeca nominal | 2 iteraciones | $3.65\times10^{-6}$ m | $9.35\times10^{-6}$ rad |
 | Kinova Gen3 | Pseudoinversa | 9 iteraciones | $6.52\times10^{-5}$ m | $1.64\times10^{-4}$ rad |
 | Kinova Gen3 | DLS | 10 iteraciones | $6.70\times10^{-5}$ m | $4.80\times10^{-4}$ rad |
 
-Las tolerancias de parada se configuran en cada YAML y no son idénticas para todos los robots. Por eso la tabla compara el error obtenido en estos objetivos y la convergencia de estas ejecuciones, pero no establece una clasificación universal por iteraciones: cada iteración tiene un coste diferente y el resultado depende de la semilla, del condicionamiento y de la tolerancia. En UR5e, por ejemplo, el método cerrado encontró una rama con residuo casi numérico; DLS se detuvo al entrar en su tolerancia configurada. Los seis YAML alternativos permiten repetir la comparación numérica cambiando solo `config` en el launch.
+Los métodos **no producen necesariamente los mismos valores articulares ni los mismos residuos**, aunque resuelvan la misma pose. En cada robot, las diferencias vienen de las ramas seleccionadas, la semilla, la estrategia de cálculo y las tolerancias. La comparación se hace sobre la pose alcanzada: las nueve ejecuciones terminaron dentro de las tolerancias configuradas y el nodo confirmó esos residuos a partir de `/joint_states`. Los valores de la tabla son las medidas del estado publicado por Gazebo, no solo el residuo interno del solver. Esto no establece una clasificación universal por iteraciones: cada iteración tiene un coste diferente y el resultado depende del condicionamiento y de la tolerancia. Los YAML alternativos permiten repetir la comparación cambiando `config` en el launch.
 
 #### 🔧 Recursos prácticos realizados
 
 - **Figuras creadas:** [ramas del brazo 2R](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/brazo-plano-2r-ramas.svg), [ejes paralelos y muñeca del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/ur5e-ejes-paralelos-y-muneca.svg) y [desacoplo en muñeca esférica](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/desacoplo-muneca-esferica.svg).
-- **Código MCI validado:** el [paquete `manipulator_mci`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mci) ofrece solución geométrica SCARA, solución cerrada UR5e, desacoplo iterativo aproximado Gen3 y pseudoinversa/DLS genéricos. El [plugin de salto de juntas](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_gz_teleport) fija la configuración sin generar trayectoria. Los seis paquetes del workspace compilan en ROS 2 Jazzy/Gazebo Harmonic; los tres casos se ejecutaron y sus estados articulares se comprobaron desde `/joint_states`.
+- **Código MCI:** el [paquete ROS 2 `manipulator_mci`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/3-MCI/Gazebo/src/manipulator_mci) contiene métodos geométrico SCARA, analítico UR5e, desacoplado Gen3 y numéricos pinv/DLS para los tres brazos. El [adaptador de salto instantáneo](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/3-MCI/Gazebo/src/manipulator_gz_teleport) cambia las juntas sin generar trayectoria. El paquete mantiene ecuaciones DH1 ya fijadas; el nodo selecciona el solver en YAML, publica las juntas y contrasta la pose medida desde `/joint_states` con el objetivo. El workspace autónomo compiló y las nueve combinaciones robot/método se verificaron en Gazebo.
+- **Calculadoras CSV:** [MCI geométrico del SCARA](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-geometrico.csv) y [MCI analítico del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-analitico.csv) recalculan ramas y candidatas al editar la pose. El [CSV del centro de muñeca Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-centro-muneca.csv) recalcula la orientación y la posición de $W^*$, subproblema inicial del desacoplo; la búsqueda de configuración sigue iterativa en el paquete. El nodo verifica las soluciones finales con la cadena DH1 completa. Los CSV paso a paso de pseudoinversa y DLS quedan pendientes.
 - **Capturas estáticas:** las escenas finales usan gravedad cero y el plugin mantiene la configuración recibida, para que la pose no derive antes de tomar la imagen. No se genera vídeo ni una trayectoria en este recurso.
 - **Captura SCARA RRP — MCI geométrico.** Objetivo en `base_link`: $(x,y,z)=(0.460530,0,-0.100)\,\mathrm{m}$ y $(roll,pitch,yaw)=(0,0,-0.4)\,\mathrm{rad}$. La orientación está restringida por la suma de las dos juntas revolutas.
 
-![SCARA RRP en Gazebo tras resolver la pose con el método geométrico; salto instantáneo, sin trayectoria](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/scara-rrp-mci-geometrico.png)
+![SCARA RRP en Gazebo tras resolver la pose con el método geométrico; salto instantáneo, sin trayectoria](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/scara-rrp-mci-geometrico.png)
 
 - **Captura UR5e — MCI analítico.** Objetivo en `base_link`: $(x,y,z)=(0.754535,0.372838,0.156765)\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.513040,-0.217028,2.756374)\,\mathrm{rad}$. Es la rama seleccionada entre ocho candidatas comprobadas por FK.
 
-![UR5e en Gazebo tras aplicar la solución analítica cerrada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/ur5e-mci-analitico.png)
+![UR5e en Gazebo tras aplicar la solución analítica cerrada](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/ur5e-mci-analitico.png)
 
 - **Captura Kinova Gen3 — desacoplo aproximado.** Objetivo en `base_link`: $(x,y,z)=(0.588792,0.117596,0.759367)\,\mathrm{m}$ y $(roll,pitch,yaw)=(-0.430356,0.786087,-0.018145)\,\mathrm{rad}$. Es una muñeca esférica nominal; se valida el residuo con la FK completa y las tolerancias del modelo local.
 
-![Kinova Gen3 en Gazebo tras resolver y aplicar posición y orientación mediante desacoplo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/MCI/kinova-gen3-mci-desacoplado.png)
+![Kinova Gen3 en Gazebo tras resolver y aplicar posición y orientación mediante desacoplo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/kinova-gen3-mci-desacoplado.png)
 
 ### <a id="s3-2"></a>3.2. Solución numérica genérica
 
@@ -344,7 +345,7 @@ Supóngase una iteración con un residuo de posición de $[0.01,0,0]^T\,\mathrm{
 
 #### Integración práctica implementada
 
-El workspace separa los solvers de la interfaz de simulación. Un YAML elige robot, método y objetivo de seis componentes; también declara la semilla, límites, tolerancias lineal y angular y, para los métodos iterativos, el máximo de iteraciones y los parámetros de pseudoinversa o amortiguamiento. Los métodos geométrico y analítico devuelven candidatas; los iterativos devuelven configuración final, residuos, iteraciones y diagnóstico. Una verificación común evalúa cada resultado mediante la FK completa antes de enviarlo al adaptador de Gazebo.
+El workspace de este apartado separa las ecuaciones MCI de la escena de Gazebo. Un YAML elige robot, método y objetivo de seis componentes; también declara la semilla y los parámetros numéricos. El nodo usa modelos DH1 explícitos que ya están definidos en el paquete: no extrae ni deriva el MCI desde el URDF. Los métodos geométrico y analítico devuelven candidatas; los iterativos devuelven configuración final, residuos, iteraciones y diagnóstico. Tras enviar las juntas al sistema de salto instantáneo, el nodo lee `/joint_states`, evalúa la FK DH1 de la postura aplicada y calcula los errores de posición y orientación respecto al objetivo.
 
 | Componente | Responsabilidad |
 |---|---|

@@ -4,7 +4,7 @@
 
 Esta wiki desarrolla la teoría propia de robots manipuladores y la conecta con un workspace práctico en ROS 2 y simulaciones en Gazebo/RViz2. No es un curso de programación, ROS 2, Gazebo ni métodos matemáticos generales: cuando haga falta uno de esos temas, enlaza a las wikis relacionadas.
 
-La primera versión teórica está aceptada y los recursos se desarrollan de forma incremental. El MCD y el Jacobiano del Trabajo Final funcionan con los tres robots; el MCI ya incorpora sus métodos específicos, pseudoinversa y DLS comparados en Gazebo, con capturas estáticas. Los códigos, pruebas, figuras y vídeos restantes siguen detallados en sus apartados.
+La primera versión teórica está aceptada y los recursos se desarrollan de forma incremental. El MCD y el Jacobiano del Trabajo Final se han probado con los tres robots. El apartado 3-MCI ya cuenta con sus métodos específicos, pseudoinversa y DLS comparados en Gazebo, además de capturas estáticas; el nodo usa ecuaciones DH1 fijadas y el MCI derivado automáticamente desde URDF se reserva al Trabajo Final posterior. Los CSV fórmula a fórmula siguen en desarrollo.
 
 ## 🎯 Qué aprenderás
 
@@ -86,10 +86,10 @@ flowchart LR
 
 ## 🧪 Prácticas y Trabajo Final
 
-Se prevé un paquete práctico por apartado, con nodos que permitan observar los cálculos matemáticos sobre los modelos de referencia. El Trabajo Final ya lee la cinemática del URDF, calcula MCD DH1/DH2, publica el Jacobiano geométrico y ejecuta el MCI con varias familias de métodos para SCARA RRP, UR5e y Gen3. Las capacidades de dinámica, control y contraste con Pinocchio se completarán progresivamente.
+Se prevé un paquete práctico por apartado, con nodos que permitan observar los cálculos matemáticos sobre los modelos de referencia. El Trabajo Final ya lee la cinemática del URDF, calcula MCD DH1/DH2 y publica el Jacobiano geométrico. Más adelante incorporará el MCI derivado desde el URDF o desde modelos cinemáticos calculados previamente. Mientras tanto, el apartado 3-MCI contiene un nodo ROS 2 que usa las soluciones ya implementadas para los tres robots. Las capacidades de dinámica, control y contraste con Pinocchio se completarán progresivamente.
 
 > [!NOTE]
-> **Estado:** el flujo de MCD y el Jacobiano geométrico del Trabajo Final se han ejecutado con SCARA RRP, UR5e y Kinova Gen3. La primera versión teórica está aceptada; el paquete MCI está implementado y validado en ROS 2 Jazzy/Gazebo Harmonic; nueve combinaciones robot/método se ejecutaron y se guardaron tres capturas representativas. La dinámica y la comparación con Pinocchio siguen pendientes.
+> **Estado:** el flujo de MCD y el Jacobiano geométrico del Trabajo Final se han ejecutado con SCARA RRP, UR5e y Kinova Gen3. La primera versión teórica está aceptada; el workspace del apartado MCI compiló en ROS 2 Jazzy/Gazebo Harmonic y sus nueve combinaciones robot/método confirmaron la pose desde `/joint_states`. Tres capturas representativas están incluidas en el apartado 3.1; siguen pendientes los CSV iterativos de pinv/DLS y el desarrollo completo en CSV del desacoplo Gen3. La dinámica y la comparación con Pinocchio siguen pendientes.
 
 ## 🛠️ Recursos pendientes
 
