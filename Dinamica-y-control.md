@@ -314,12 +314,12 @@ La aceleración inicial de la base incorpora $-\mathbf g$. En la pasada hacia at
 Esta recursión RNEA obtiene directamente $\tau$. Para separar las magnitudes de la ecuación se repite RNEA: con reposo se obtiene $g$; restar ese resultado a una llamada con la velocidad de interés y aceleración nula separa $c$; las llamadas con gravedad y velocidad anuladas y aceleración unitaria $e_j$ forman las columnas de $M$. Estas operaciones son independientes de la formulación energética, aunque sus expresiones finales deben coincidir.
 
 $$
-\tau=\operatorname{RNEA}(q,\dot q,\ddot q,\mathbf g),\qquad
-g=\operatorname{RNEA}(q,0,0,\mathbf g),
+\tau=\mathrm{RNEA}(q,\dot q,\ddot q,\mathbf g),\qquad
+g=\mathrm{RNEA}(q,0,0,\mathbf g),
 $$
 $$
-c=\operatorname{RNEA}(q,\dot q,0,\mathbf g)-g,\qquad
-M_{:,j}=\operatorname{RNEA}(q,0,e_j,0).
+c=\mathrm{RNEA}(q,\dot q,0,\mathbf g)-g,\qquad
+M_{:,j}=\mathrm{RNEA}(q,0,e_j,0).
 $$
 
 ##### SCARA RRP — desarrollo y resultado simbólico
