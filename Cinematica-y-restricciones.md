@@ -163,17 +163,18 @@ Una **muñeca esférica** es una disposición en la que los tres ejes revolutos 
 El Gen3 sirve como ejemplo de una muñeca esférica nominal. Supongamos, para aislar la construcción geométrica, que la herramienta está rígidamente unida a la muñeca con un desplazamiento de $0.10\,\mathrm{m}$ desde $W$ a lo largo de $+z_E$. Se desea el origen de herramienta en
 
 $$
-{}^{0}\mathbf{p}_{E}^{*}=\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^{T}\mathrm{m},\quad
-{}^{0}\mathbf{R}_{E}^{*}=R_z(90^\circ).
+{}^{0}\mathbf{p}_{E,d}=\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^{T}\mathrm{m},\quad
+{}^{0}\mathbf{R}_{E,d}=R_z(90^\circ).
 $$
 
 Con esta orientación, el eje $z_E$ sigue apuntando en $+z_0$, de modo que el vector herramienta-centro expresado en la herramienta es ${}^{E}\mathbf{r}_{W\to E}=[0,0,0.10]^T\,\mathrm{m}$ y, en la base, también apunta en $+z_0$. Por tanto, el centro de muñeca objetivo es
 
 $$
-{}^{0}\mathbf{p}_{W}={}^{0}\mathbf{p}_{E}^{*}-{}^{0}\mathbf{R}_{E}^{*}\,{}^{E}\mathbf{r}_{W\to E}
-=\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^T-
-R_z(90^\circ)\begin{bmatrix}0&0&0.10\end{bmatrix}^T
-=\begin{bmatrix}0.50&0.10&0.30\end{bmatrix}^T\mathrm{m}.
+\begin{aligned}
+{}^{0}\mathbf{p}_{W} &= {}^{0}\mathbf{p}_{E,d} - {}^{0}\mathbf{R}_{E,d}{}^{E}\mathbf{r}_{W\to E} \\
+&= \begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^{T} - R_z(90^\circ)\begin{bmatrix}0&0&0.10\end{bmatrix}^{T} \\
+&= \begin{bmatrix}0.50&0.10&0.30\end{bmatrix}^{T}\mathrm{m}.
+\end{aligned}
 $$
 
 La resta es un punto clave: se rota el offset fijo de la herramienta a la orientación objetivo antes de descontarlo de la posición objetivo. Si el offset no estuviera alineado con $z_E$, una orientación distinta también giraría sus componentes X e Y.
@@ -181,7 +182,13 @@ La resta es un punto clave: se rota el offset fijo de la herramienta a la orient
 Con ese centro calculado, el desacoplo se realiza en dos etapas:
 
 1. **Resolver la posición del centro de muñeca.** Se buscan configuraciones del brazo que sitúen $W$ en $(0.50,0.10,0.30)\,\mathrm{m}$. En el Gen3 de siete ejes, la posición sola deja varias posturas posibles; se fija o explora un parámetro de redundancia (por ejemplo, una postura del codo) y se descartan candidatas fuera de límites.
-2. **Resolver la orientación de muñeca.** Para cada postura del brazo seleccionada se calculan los tres ángulos finales que hacen que la orientación del efector coincida con ${}^{0}R_{E}^{*}$. Si ${}^{\mathrm{wrist}}R_{E}$ es la rotación fija de la muñeca al marco de herramienta, la orientación relativa que deben producir las juntas de muñeca es ${}^{\mathrm{arm}}R_{\mathrm{wrist}}^{*}=({}^{0}R_{\mathrm{arm}})^{T}{}^{0}R_{E}^{*}({}^{\mathrm{wrist}}R_{E})^{T}$. Así se incluye explícitamente la orientación fija de la herramienta, además del offset de posición usado en la etapa anterior.
+2. **Resolver la orientación de muñeca.** Para cada postura del brazo seleccionada se calculan los tres ángulos finales que hacen que la orientación del efector coincida con ${}^{0}R_{E,d}$. Si ${}^{\mathrm{wrist}}R_{E}$ es la rotación fija de la muñeca al marco de herramienta, la orientación que deben producir las juntas de muñeca es
+
+$$
+{}^{\mathrm{arm}}R_{\mathrm{wrist},d}=({}^{0}R_{\mathrm{arm}})^{T}{}^{0}R_{E,d}({}^{\mathrm{wrist}}R_{E})^{T}.
+$$
+
+Así se incluye explícitamente la orientación fija de la herramienta, además del offset de posición usado en la etapa anterior.
 
 Al final se combinan los ángulos de brazo y muñeca, y se evalúa la cadena completa con el MCD. La verificación debe confirmar posición, orientación, límites y colisiones; el desacoplo construye candidatas, no sustituye estas comprobaciones. La imagen resume tanto la concurrencia necesaria como el cálculo de $W$.
 
@@ -190,7 +197,7 @@ Al final se combinan los ángulos de brazo y muñeca, y se evalúa la cadena com
 En general, para el vector fijo ${}^{E}\mathbf{r}_{W\to E}$ desde el centro de muñeca al origen de herramienta, expresado en el marco de herramienta:
 
 $$
-{}^{0}\mathbf{p}_{W}={}^{0}\mathbf{p}_{E}^{*}-{}^{0}\mathbf{R}_{E}^{*}\,{}^{E}\mathbf{r}_{W\to E}.
+{}^{0}\mathbf{p}_{W}={}^{0}\mathbf{p}_{E,d}-{}^{0}\mathbf{R}_{E,d}{}^{E}\mathbf{r}_{W\to E}.
 $$
 
 Se resuelve primero la posición del centro de muñeca con los joints del brazo; después se resuelve la orientación restante con los joints de muñeca. La concurrencia de ejes es la condición que permite la separación. Si no se cumple, mover la muñeca también desplaza su centro y este procedimiento deja de ser exacto. En el URDF del proyecto se configura la tolerancia de concurrencia por encima de los $0.175\,\mathrm{mm}$ medidos y se acepta el resultado solo si el residuo de pose completa queda dentro de la tolerancia declarada. Por eso el ejemplo se aplica al Gen3 conforme a su geometría nominal, no al UR5e.
@@ -273,10 +280,10 @@ Los métodos numéricos iterativos sirven cuando no se dispone de una fórmula c
 
 #### Error de pose y compatibilidad de marcos
 
-Sea $T(q)=\begin{bmatrix}R(q)&p(q)\\0&1\end{bmatrix}$ el MCD de la base al punto de herramienta y $T^*=\begin{bmatrix}R^*&p^*\\0&1\end{bmatrix}$ el objetivo, expresado en la misma base. El vector de error de tarea puede organizarse como
+Sea $T(q)=\begin{bmatrix}R(q)&p(q)\\0&1\end{bmatrix}$ el MCD de la base al punto de herramienta y $T_d=\begin{bmatrix}R_d&p_d\\0&1\end{bmatrix}$ el objetivo, expresado en la misma base. El vector de error de tarea puede organizarse como
 
 $$
-e(q)=\begin{bmatrix}p^*-p(q)\\\mathrm{Log}\!\left(R^*R(q)^T\right)^\vee\end{bmatrix}.
+e(q)=\begin{bmatrix}p_d-p(q)\\ \mathrm{Log}\left(R_dR(q)^T\right)^\vee\end{bmatrix}.
 $$
 
 La primera parte es el error de posición en metros. La segunda es el vector de rotación que lleva la orientación actual a la deseada, expresado en el marco base y en radianes. El operador $\mathrm{Log}(R)^\vee$ convierte una rotación relativa en su vector eje-ángulo. Para errores pequeños, este vector es compatible con el Jacobiano geométrico de [4.1](#s4-1): sus tres primeras filas dan la velocidad del mismo punto de herramienta y las tres últimas su velocidad angular, ambas expresadas en la base.
@@ -347,7 +354,7 @@ $$
 q_{ref}=[0.2,-0.5,0.8,-0.4,0.6,0.3]^T\;\mathrm{rad}.
 $$
 
-El solver recibe únicamente la pose resultante: $p^*=[0.754535,0.372838,0.156765]^T\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.513040,-0.217028,2.756374)\,\mathrm{rad}$. Partimos de la semilla
+El solver recibe únicamente la pose resultante: $p_d=[0.754535,0.372838,0.156765]^T\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.513040,-0.217028,2.756374)\,\mathrm{rad}$. Partimos de la semilla
 
 $$
 q_0=[0.1,-0.4,0.8,-0.4,0.8,0.3]^T\;\mathrm{rad},
@@ -356,22 +363,35 @@ $$
 cuyo MCD da $p(q_0)=[0.799787,0.283956,0.075573]^T\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.570796,-0.300000,2.441593)\,\mathrm{rad}$. El error se construye con diferencia de posición y logaritmo de la rotación relativa, no restando los ángulos de Euler:
 
 $$
-e(q_0)=\begin{bmatrix}p^*-p(q_0)\\\mathrm{Log}(R^*R(q_0)^T)^\vee\end{bmatrix}
-=\begin{bmatrix}-0.045252\\0.088882\\0.081192\\0.005017\\-0.100250\\0.299749\end{bmatrix},
+e(q_0)=\begin{bmatrix}p_d-p(q_0)\\ \mathrm{Log}(R_dR(q_0)^T)^\vee\end{bmatrix}
+=\begin{bmatrix}-0.045252\\ 0.088882\\ 0.081192\\ 0.005017\\ -0.100250\\ 0.299749\end{bmatrix},
 $$
 
 con magnitudes $\|e_p\|=0.128608\,\mathrm{m}$ y $\|e_R\|=0.316109\,\mathrm{rad}$. El Jacobiano geométrico del apartado [4.1](#s4-1), evaluado en $q_0$, expresa $[v,\omega]$ en la base. Para dar a la orientación la escala seleccionada por el YAML ($s_R=0.25$), definimos $W=\mathrm{diag}(1,1,1,s_R,s_R,s_R)$, $J_w=WJ(q_0)$ y $e_w=We(q_0)$:
 
 $$
-J_w\approx\begin{bmatrix}
--0.28396&-0.08649&-0.25117&-0.09920& 0.07618&0\\
- 0.79979&-0.00868&-0.02520&-0.00995&-0.06416&0\\
- 0&-0.82414&-0.43269&-0.07145&0&0\\
- 0&-0.02496&-0.02496&-0.02496&0&0.16105\\
- 0& 0.24875& 0.24875& 0.24875&0&0.19121\\
- 0.25&0&0&0&-0.25&0
+J_{w,1:3}\approx\begin{bmatrix}
+-0.28396&-0.08649&-0.25117\\
+ 0.79979&-0.00868&-0.02520\\
+ 0&-0.82414&-0.43269\\
+ 0&-0.02496&-0.02496\\
+ 0& 0.24875& 0.24875\\
+ 0.25&0&0
 \end{bmatrix},\qquad
-e_w\approx\begin{bmatrix}-0.045252\\0.088882\\0.081192\\0.001254\\-0.025063\\0.074937\end{bmatrix}.
+J_{w,4:6}\approx\begin{bmatrix}
+-0.09920& 0.07618&0\\
+-0.00995&-0.06416&0\\
+-0.07145&0&0\\
+-0.02496&0&0.16105\\
+ 0.24875&0&0.19121\\
+ 0&-0.25&0
+\end{bmatrix}.
+$$
+
+Las columnas de $J_{w,1:3}$ corresponden a hombro, elevación y codo; las de $J_{w,4:6}$, a muñeca 1, 2 y 3. El error ponderado es
+
+$$
+e_w\approx\begin{bmatrix}-0.045252\\ 0.088882\\ 0.081192\\ 0.001254\\ -0.025063\\ 0.074937\end{bmatrix}.
 $$
 
 Ahora resolvemos el paso. La pseudoinversa truncada por SVD usa $\Delta q=J_w^+e_w$. DLS usa $\Delta q=(J_w^TJ_w+\lambda^2I)^{-1}J_w^Te_w$, con amortiguamiento $\lambda=0.05$. En esta iteración ningún paso supera $0.25\,\mathrm{rad}$, así que el límite no lo recorta y la búsqueda lineal acepta $\alpha=1$:
