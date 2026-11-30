@@ -88,7 +88,7 @@ Si $|c_2|\leq1$, hay una o dos ramas según la postura:
 
 $$
 q_2=\pm\arccos(c_2),\qquad
-q_1=\operatorname{atan2}(y,x)-\operatorname{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
+q_1=\mathrm{atan2}(y,x)-\mathrm{atan2}(l_2\sin q_2,l_1+l_2\cos q_2).
 $$
 
 El signo de $q_2$ da las dos posturas del codo. Si $|c_2|>1$, la posición queda fuera del espacio de trabajo geométrico. En el borde externo las dos ramas se juntan con el brazo extendido; en el borde interno pueden juntarse con los eslabones plegados. En esas posturas límite cambia el rango local del Jacobiano. Las cotas articulares pueden eliminar una rama aunque el objetivo esté dentro del espacio geométrico.
@@ -109,6 +109,8 @@ $$
 $z_0$ y $\psi_0$ representan offsets fijos del marco de base o de herramienta; para la tabla didáctica sin esos offsets, valen cero. La inclinación roll y pitch también queda fijada por los marcos del modelo. Primero se calculan las dos ramas posibles de $(q_1,q_2)$ desde $(x,y)$, luego $s_3$ desde $z$, y finalmente se comprueba que yaw, roll y pitch coincidan con la orientación pedida. Una posición alcanzable en X, Y y Z puede no ser una pose completa alcanzable si la orientación deseada contradice esta relación.
 
 El Jacobiano geométrico del SCARA tiene seis filas y tres columnas. Las filas de velocidad angular alrededor de X e Y son cero porque esas articulaciones no producen esas rotaciones; la fila angular Z relaciona $q_1$ y $q_2$. La columna prismática produce movimiento vertical y no velocidad angular. El Jacobiano muestra la respuesta local: no sustituye la comprobación global de la pose objetivo.
+
+El [CSV editable de la solución geométrica del SCARA](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-geometrico.csv) permite cambiar $(x,y,z,roll,pitch,yaw)$ y recalcular sus ramas candidatas; la hoja conserva la restricción de orientación del robot.
 
 **UR5e.** El UR5e **no tiene muñeca esférica**: los ejes de J4, J5 y J6 no concurren en un punto común. Se comprueba con la tabla DH1 de [2.1](Robots-manipuladores#s2-1). El eje de J4 es $z_3$ y el de J6 es $z_5$; con $q_5=0$, los giros DH consecutivos $\alpha_4=+\pi/2$ y $\alpha_5=-\pi/2$ dejan $z_5$ paralelo a $z_3$. Entre ambas rectas queda el desplazamiento $d_5$ sobre $z_4$, perpendicular a ellas, así que su separación es $|d_5|=0.0997\,\mathrm{m}$. Dos ejes paralelos distintos no pueden pasar por el mismo centro de muñeca. Por tanto, no se puede separar su MCI mediante el desacoplamiento clásico posición-centro de muñeca / orientación de muñeca esférica.
 
@@ -142,6 +144,8 @@ La propiedad **simplifica las ecuaciones**, pero no garantiza por sí sola una s
 
 Esto no impide una solución analítica o geométrica. En el UR5e, la derivación específica de la familia UR aprovecha los ejes J2–J4 paralelos: obtiene primero ramas de hombro y muñeca y reduce el resto a un problema geométrico plano de tres revolutas, tratando aparte las singularidades. La solución debe seguir los offsets, marcos y ceros DH1 del modelo local, y cada candidata se valida con el MCD. La derivación de Hawkins presenta este tipo de solución para UR-5/UR-10; su aplicación al UR5e se comprueba con los parámetros de la tabla usada aquí.
 
+El [CSV editable de la solución analítica del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-analitico.csv) muestra las ramas y candidatas calculadas al cambiar la pose objetivo.
+
 **Kinova Gen3.** Kinova describe el modelo nominal de siete ejes como una muñeca esférica y proporciona sus parámetros DH. Al comparar la geometría nominal con la cadena del modelo local, los tres últimos ejes se apartan de una concurrencia matemática exacta unos $0.175\,\mathrm{mm}$ (distancia máxima al punto de mínimos cuadrados). Para una demostración con tolerancia submilimétrica se puede usar el desacoplo como aproximación y verificar el residuo completo; si se exige una tolerancia menor, hay que resolver la pose completa sin imponer esa separación. La pose deja una variable redundante: el método geométrico fija/explora una característica adicional de la postura del brazo —en el código se usa la semilla y un paso de mínimo cambio—, coloca el centro y luego resuelve la orientación. Esta desviación del modelo, los límites y las singularidades forman parte del diagnóstico.
 
 La disponibilidad prevista queda resumida así:
@@ -159,14 +163,14 @@ Una **muñeca esférica** es una disposición en la que los tres ejes revolutos 
 El Gen3 sirve como ejemplo de una muñeca esférica nominal. Supongamos, para aislar la construcción geométrica, que la herramienta está rígidamente unida a la muñeca con un desplazamiento de $0.10\,\mathrm{m}$ desde $W$ a lo largo de $+z_E$. Se desea el origen de herramienta en
 
 $$
-{}^0\mathbf p_E^*=\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^T\mathrm{m},\quad
-{}^0\mathbf R_E^*=R_z(90^\circ).
+{}^{0}\mathbf{p}_{E}^{*}=\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^{T}\mathrm{m},\quad
+{}^{0}\mathbf{R}_{E}^{*}=R_z(90^\circ).
 $$
 
-Con esta orientación, el eje $z_E$ sigue apuntando en $+z_0$, de modo que el vector herramienta-centro expresado en la herramienta es ${}^{E}\mathbf r_{WE}=[0,0,0.10]^T\,\mathrm{m}$ y, en la base, también apunta en $+z_0$. Por tanto, el centro de muñeca objetivo es
+Con esta orientación, el eje $z_E$ sigue apuntando en $+z_0$, de modo que el vector herramienta-centro expresado en la herramienta es ${}^{E}\mathbf{r}_{W\to E}=[0,0,0.10]^T\,\mathrm{m}$ y, en la base, también apunta en $+z_0$. Por tanto, el centro de muñeca objetivo es
 
 $$
-{}^0\mathbf p_W={}^0\mathbf p_E^*-{}^0\mathbf R_E^*\,{}^{E}\mathbf r_{WE}
+{}^{0}\mathbf{p}_{W}={}^{0}\mathbf{p}_{E}^{*}-{}^{0}\mathbf{R}_{E}^{*}\,{}^{E}\mathbf{r}_{W\to E}
 =\begin{bmatrix}0.50&0.10&0.40\end{bmatrix}^T-
 R_z(90^\circ)\begin{bmatrix}0&0&0.10\end{bmatrix}^T
 =\begin{bmatrix}0.50&0.10&0.30\end{bmatrix}^T\mathrm{m}.
@@ -177,19 +181,21 @@ La resta es un punto clave: se rota el offset fijo de la herramienta a la orient
 Con ese centro calculado, el desacoplo se realiza en dos etapas:
 
 1. **Resolver la posición del centro de muñeca.** Se buscan configuraciones del brazo que sitúen $W$ en $(0.50,0.10,0.30)\,\mathrm{m}$. En el Gen3 de siete ejes, la posición sola deja varias posturas posibles; se fija o explora un parámetro de redundancia (por ejemplo, una postura del codo) y se descartan candidatas fuera de límites.
-2. **Resolver la orientación de muñeca.** Para cada postura del brazo seleccionada se calculan los tres ángulos finales que hacen que la orientación del efector coincida con ${}^0R_E^*$. Si ${}^{wrist}R_E$ es la rotación fija de la muñeca al marco de herramienta, la orientación relativa que deben producir las juntas de muñeca es ${}^{arm}R_{wrist}^*=({}^0R_{arm})^T{}^0R_E^*({}^{wrist}R_E)^T$. Así se incluye explícitamente la orientación fija de la herramienta, además del offset de posición usado en la etapa anterior.
+2. **Resolver la orientación de muñeca.** Para cada postura del brazo seleccionada se calculan los tres ángulos finales que hacen que la orientación del efector coincida con ${}^{0}R_{E}^{*}$. Si ${}^{\mathrm{wrist}}R_{E}$ es la rotación fija de la muñeca al marco de herramienta, la orientación relativa que deben producir las juntas de muñeca es ${}^{\mathrm{arm}}R_{\mathrm{wrist}}^{*}=({}^{0}R_{\mathrm{arm}})^{T}{}^{0}R_{E}^{*}({}^{\mathrm{wrist}}R_{E})^{T}$. Así se incluye explícitamente la orientación fija de la herramienta, además del offset de posición usado en la etapa anterior.
 
 Al final se combinan los ángulos de brazo y muñeca, y se evalúa la cadena completa con el MCD. La verificación debe confirmar posición, orientación, límites y colisiones; el desacoplo construye candidatas, no sustituye estas comprobaciones. La imagen resume tanto la concurrencia necesaria como el cálculo de $W$.
 
 ![Desacoplamiento en una muñeca esférica: el offset de herramienta se resta en el marco base para obtener el centro W, luego se resuelven brazo y orientación de muñeca](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/desacoplo-muneca-esferica.svg)
 
-En general, para el vector fijo ${}^{E}\mathbf r_{WE}$ desde el centro de muñeca al origen de herramienta, expresado en el marco de herramienta:
+En general, para el vector fijo ${}^{E}\mathbf{r}_{W\to E}$ desde el centro de muñeca al origen de herramienta, expresado en el marco de herramienta:
 
 $$
-{}^{0}\mathbf p_W={}^0\mathbf p_E^*-{}^0\mathbf R_E^*\,{}^{E}\mathbf r_{WE}.
+{}^{0}\mathbf{p}_{W}={}^{0}\mathbf{p}_{E}^{*}-{}^{0}\mathbf{R}_{E}^{*}\,{}^{E}\mathbf{r}_{W\to E}.
 $$
 
 Se resuelve primero la posición del centro de muñeca con los joints del brazo; después se resuelve la orientación restante con los joints de muñeca. La concurrencia de ejes es la condición que permite la separación. Si no se cumple, mover la muñeca también desplaza su centro y este procedimiento deja de ser exacto. En el URDF del proyecto se configura la tolerancia de concurrencia por encima de los $0.175\,\mathrm{mm}$ medidos y se acepta el resultado solo si el residuo de pose completa queda dentro de la tolerancia declarada. Por eso el ejemplo se aplica al Gen3 conforme a su geometría nominal, no al UR5e.
+
+Los CSV del desacoplo Gen3 permiten revisar cada parte del cálculo: el [centro de muñeca objetivo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-centro-muneca.csv), la [calculadora iterativa editable](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-desacoplado-iterativo.csv) y el [registro numérico completo de una ejecución](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-desacoplado-iteraciones.csv). La calculadora aplica diez pasos DLS para colocar el centro y diez para orientar la muñeca, limitando el paso pero sin incorporar límites articulares ni búsqueda lineal. El registro conserva todos los valores intermedios y la búsqueda lineal aplicada por el nodo; usa una semilla distinta de la pose ya resuelta para mostrar actualizaciones no triviales. El generador permite recrear ambos CSV desde los YAML.
 
 #### De la pose solicitada a una configuración seleccionada
 
@@ -249,26 +255,17 @@ Para cada robot se mantuvo el mismo objetivo cartesiano al comparar los métodos
 | Kinova Gen3 | Pseudoinversa | 9 iteraciones | $6.52\times10^{-5}$ m | $1.64\times10^{-4}$ rad |
 | Kinova Gen3 | DLS | 10 iteraciones | $6.70\times10^{-5}$ m | $4.80\times10^{-4}$ rad |
 
+Para seguir los cálculos iterativos, están disponibles las hojas editables de [SCARA con pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-pinv-iterativo.csv), [SCARA con DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-dls-iterativo.csv), [UR5e con pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-pinv-iterativo.csv), [UR5e con DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-dls-iterativo.csv), [Gen3 con pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-pinv-iterativo.csv) y [Gen3 con DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-dls-iterativo.csv). Cada hoja desarrolla ocho actualizaciones y expone la FK, el error, el Jacobiano, el incremento articular y la configuración siguiente; se pueden editar los seis componentes del objetivo. La hoja de pseudoinversa usa ecuaciones normales (en el Gen3 redundante, en el espacio de tarea), por lo que presupone rango completo y puede condicionarse mal cerca de singularidades. DLS permite editar el amortiguamiento $\lambda$. Estas hojas didácticas no aplican límites articulares ni búsqueda lineal.
+
 Los métodos **no producen necesariamente los mismos valores articulares ni los mismos residuos**, aunque resuelvan la misma pose. En cada robot, las diferencias vienen de las ramas seleccionadas, la semilla, la estrategia de cálculo y las tolerancias. La comparación se hace sobre la pose alcanzada: las nueve ejecuciones terminaron dentro de las tolerancias configuradas y el nodo confirmó esos residuos a partir de `/joint_states`. Los valores de la tabla son las medidas del estado publicado por Gazebo, no solo el residuo interno del solver. Esto no establece una clasificación universal por iteraciones: cada iteración tiene un coste diferente y el resultado depende del condicionamiento y de la tolerancia. Los YAML alternativos permiten repetir la comparación cambiando `config` en el launch.
 
 #### 🔧 Recursos prácticos realizados
 
-- **Figuras creadas:** [ramas del brazo 2R](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/brazo-plano-2r-ramas.svg), [ejes paralelos y muñeca del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/ur5e-ejes-paralelos-y-muneca.svg) y [desacoplo en muñeca esférica](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/desacoplo-muneca-esferica.svg).
-- **Código MCI:** el [paquete ROS 2 `manipulator_mci`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/3-MCI/Gazebo/src/manipulator_mci) contiene métodos geométrico SCARA, analítico UR5e, desacoplado Gen3 y numéricos pinv/DLS para los tres brazos. El [adaptador de salto instantáneo](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/3-MCI/Gazebo/src/manipulator_gz_teleport) cambia las juntas sin generar trayectoria. El paquete mantiene ecuaciones DH1 ya fijadas; el nodo selecciona el solver en YAML, publica las juntas y contrasta la pose medida desde `/joint_states` con el objetivo. El workspace autónomo compiló y las nueve combinaciones robot/método se verificaron en Gazebo.
-- **CSV de fórmulas editables:** [MCI geométrico del SCARA](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-geometrico.csv) y [MCI analítico del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-analitico.csv) recalculan ramas y candidatas al editar la pose. Para los métodos iterativos hay una calculadora por robot y método: [SCARA pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-pinv-iterativo.csv), [SCARA DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-dls-iterativo.csv), [UR5e pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-pinv-iterativo.csv), [UR5e DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-dls-iterativo.csv), [Gen3 pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-pinv-iterativo.csv) y [Gen3 DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-dls-iterativo.csv). Cada hoja despliega ocho actualizaciones con la FK, el error de pose, el Jacobiano geométrico, el incremento articular y la configuración siguiente; al editar $(x,y,z,roll,pitch,yaw)$ se recalcula la cadena. La pseudoinversa se expresa por ecuaciones normales (en el Gen3 redundante, en el espacio de tarea), por lo que la hoja supone rango completo y puede estar mal condicionada cerca de singularidades; sus semillas evitan una singularidad exacta. DLS usa $(J^T J+\lambda^2 I)\Delta q=J^T e$ y permite editar $\lambda$. Estas hojas didácticas no aplican límites articulares ni búsqueda lineal; el nodo ROS 2 sí los aplica.
-- **Desacoplo Gen3:** el [CSV del centro de muñeca](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-centro-muneca.csv) calcula $W^*$ desde la pose editable. La [calculadora iterativa editable del desacoplo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-desacoplado-iterativo.csv) recalcula diez pasos DLS para colocar el centro y diez para orientar la muñeca, con los Jacobianos, los incrementos y los errores finales como fórmulas. Como simplificación didáctica, limita el tamaño del paso, pero no incorpora límites articulares ni búsqueda lineal. El [registro numérico completo de referencia](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-desacoplado-iteraciones.csv) conserva la búsqueda lineal aplicada por el nodo y todos los valores intermedios de una ejecución concreta. La traza usa una semilla distinta de la pose ya resuelta para incluir actualizaciones no triviales; el generador puede volver a crear ambos CSV a partir de los YAML. Todas las soluciones de Gazebo se comprueban por FK DH1 completa desde `/joint_states`.
-- **Capturas estáticas:** las escenas finales usan gravedad cero y el plugin mantiene la configuración recibida, para que la pose no derive antes de tomar la imagen. No se genera vídeo ni una trayectoria en este recurso.
-- **Captura SCARA RRP — MCI geométrico.** Objetivo en `base_link`: $(x,y,z)=(0.460530,0,-0.100)\,\mathrm{m}$ y $(roll,pitch,yaw)=(0,0,-0.4)\,\mathrm{rad}$. La orientación está restringida por la suma de las dos juntas revolutas.
+![Captura de Gazebo del SCARA RRP con MCI geométrico](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/scara-rrp-mci-geometrico.png)
 
-![SCARA RRP en Gazebo tras resolver la pose con el método geométrico; salto instantáneo, sin trayectoria](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/scara-rrp-mci-geometrico.png)
+![Captura de Gazebo del UR5e con MCI analítico y codo arriba](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/ur5e-mci-analitico.png)
 
-- **Captura UR5e — MCI analítico, codo arriba.** Objetivo en `base_link`: $(x,y,z)=(0.754535,0.372838,0.156765)\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.513040,-0.217028,2.756374)\,\mathrm{rad}$. Se selecciona la primera de las ocho candidatas válidas (`branch_index: 0`): $q=[0.2,-0.5,0.8,-0.4,0.6,0.3]^T\,\mathrm{rad}$. Su joint de codo positivo eleva el brazo y deja los joints separados de la mesa; la FK DH1 y el estado posterior de Gazebo dan errores inferiores a $4\times10^{-16}$ m y $3\times10^{-15}$ rad.
-
-![UR5e en Gazebo tras aplicar la solución analítica cerrada en la rama de codo arriba, sin tocar la mesa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/ur5e-mci-analitico.png)
-
-- **Captura Kinova Gen3 — desacoplo aproximado.** Objetivo en `base_link`: $(x,y,z)=(0.588792,0.117596,0.759367)\,\mathrm{m}$ y $(roll,pitch,yaw)=(-0.430356,0.786087,-0.018145)\,\mathrm{rad}$. Es una muñeca esférica nominal; se valida el residuo con la FK completa y las tolerancias del modelo local.
-
-![Kinova Gen3 en Gazebo tras resolver y aplicar posición y orientación mediante desacoplo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/kinova-gen3-mci-desacoplado.png)
+![Captura de Gazebo del Kinova Gen3 con desacoplo aproximado de muñeca](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/kinova-gen3-mci-desacoplado.png)
 
 ### <a id="s3-2"></a>3.2. Solución numérica genérica
 
@@ -279,10 +276,10 @@ Los métodos numéricos iterativos sirven cuando no se dispone de una fórmula c
 Sea $T(q)=\begin{bmatrix}R(q)&p(q)\\0&1\end{bmatrix}$ el MCD de la base al punto de herramienta y $T^*=\begin{bmatrix}R^*&p^*\\0&1\end{bmatrix}$ el objetivo, expresado en la misma base. El vector de error de tarea puede organizarse como
 
 $$
-e(q)=\begin{bmatrix}p^*-p(q)\\\operatorname{Log}\!\left(R^*R(q)^T\right)^\vee\end{bmatrix}.
+e(q)=\begin{bmatrix}p^*-p(q)\\\mathrm{Log}\!\left(R^*R(q)^T\right)^\vee\end{bmatrix}.
 $$
 
-La primera parte es el error de posición en metros. La segunda es el vector de rotación que lleva la orientación actual a la deseada, expresado en el marco base y en radianes. El operador $\operatorname{Log}(R)^\vee$ convierte una rotación relativa en su vector eje-ángulo. Para errores pequeños, este vector es compatible con el Jacobiano geométrico de [4.1](#s4-1): sus tres primeras filas dan la velocidad del mismo punto de herramienta y las tres últimas su velocidad angular, ambas expresadas en la base.
+La primera parte es el error de posición en metros. La segunda es el vector de rotación que lleva la orientación actual a la deseada, expresado en el marco base y en radianes. El operador $\mathrm{Log}(R)^\vee$ convierte una rotación relativa en su vector eje-ángulo. Para errores pequeños, este vector es compatible con el Jacobiano geométrico de [4.1](#s4-1): sus tres primeras filas dan la velocidad del mismo punto de herramienta y las tres últimas su velocidad angular, ambas expresadas en la base.
 
 No se deben mezclar un error en el marco de herramienta con un Jacobiano en la base, ni restar directamente dos ternas roll-pitch-yaw y tratarlas como velocidad angular. Cuando se utilice una representación analítica de orientación, habrá que convertirla a sus tasas con la relación de esa parametrización y considerar sus singularidades.
 
@@ -321,6 +318,8 @@ Para $W=I$ y $D=I$, el filtro singular de DLS es $\sigma_i/(\sigma_i^2+\lambda^2
 | Pseudoinversa | Paso de mínimos cuadrados; en una tarea redundante selecciona el cambio de norma mínima. | Puede amplificar el ruido y producir pasos grandes cerca de singularidades; el truncado SVD también afecta el paso. |
 | Mínimos cuadrados amortiguados | Limita la ganancia asociada a valores singulares pequeños y controla el tamaño del paso. | Introduce un compromiso entre precisión de tarea y magnitud del movimiento; depende de $\lambda$ y de las escalas. |
 
+Las hojas CSV siguientes permiten comparar las iteraciones de ambos métodos para los tres robots: [SCARA pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-pinv-iterativo.csv), [SCARA DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-scara-dls-iterativo.csv), [UR5e pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-pinv-iterativo.csv), [UR5e DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-ur5e-dls-iterativo.csv), [Gen3 pseudoinversa](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-pinv-iterativo.csv) y [Gen3 DLS](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-gen3-dls-iterativo.csv). Sus entradas de pose son editables; cada tabla expone ocho pasos con FK, error, Jacobiano, incremento y nueva configuración.
+
 #### Límites articulares, paso y redundancia
 
 La actualización debe respetar el intervalo permitido de cada articulación. Para articulaciones con límites, se puede restringir $\Delta q$ al intervalo que no cruce los límites, resolver el paso como mínimos cuadrados con cotas o probar un paso más corto. Recortar cada ángulo al límite después de actualizarlo puede cambiar la dirección calculada y hacer que el error aumente; siempre se debe volver a evaluar el MCD. Para joints continuos, se compara la distancia angular considerando periodicidad.
@@ -340,13 +339,53 @@ Una implementación repetible sigue este ciclo:
 
 Un objetivo fuera del espacio alcanzable puede provocar que el error se estanque; que el algoritmo se estanque no basta para demostrarlo. Los diagnósticos distinguirán convergencia dentro de tolerancia, mejor aproximación sin alcanzar tolerancia, objetivo geométricamente incompatible cuando exista una prueba, límite o colisión, singularidad/mal condicionamiento y fallo numérico. Para comparar métodos se usarán los mismos objetivos, semillas, marcos, tolerancias, límites y pruebas MCD; se reportarán iteraciones, errores, configuración final y estado.
 
-#### Ejemplo numérico ilustrativo
+#### Ejemplo numérico paso a paso: una iteración del UR5e
 
-Supóngase una iteración con un residuo de posición de $[0.01,0,0]^T\,\mathrm{m}$ y orientación nula, usando el Jacobiano evaluado en la semilla. La pseudoinversa busca el vector $\Delta q$ que reproduce ese pequeño desplazamiento con el cambio articular mínimo compatible con la linealización. Si el robot está cerca de una singularidad, el desplazamiento puede requerir un cambio articular muy grande; DLS lo reduce mediante $\lambda$, a costa de no cancelar todo el error en esa iteración. En ambos casos se actualiza la postura, se vuelve a evaluar el MCD y se mide el residuo real: la aproximación lineal no sustituye esa comprobación.
+Usaremos la cadena DH1 del UR5e y el orden articular `[shoulder_pan, shoulder_lift, elbow, wrist_1, wrist_2, wrist_3]`. Para construir un objetivo conocido, evaluamos el MCD en la configuración de referencia
+
+$$
+q_{ref}=[0.2,-0.5,0.8,-0.4,0.6,0.3]^T\;\mathrm{rad}.
+$$
+
+El solver recibe únicamente la pose resultante: $p^*=[0.754535,0.372838,0.156765]^T\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.513040,-0.217028,2.756374)\,\mathrm{rad}$. Partimos de la semilla
+
+$$
+q_0=[0.1,-0.4,0.8,-0.4,0.8,0.3]^T\;\mathrm{rad},
+$$
+
+cuyo MCD da $p(q_0)=[0.799787,0.283956,0.075573]^T\,\mathrm{m}$ y $(roll,pitch,yaw)=(1.570796,-0.300000,2.441593)\,\mathrm{rad}$. El error se construye con diferencia de posición y logaritmo de la rotación relativa, no restando los ángulos de Euler:
+
+$$
+e(q_0)=\begin{bmatrix}p^*-p(q_0)\\\mathrm{Log}(R^*R(q_0)^T)^\vee\end{bmatrix}
+=\begin{bmatrix}-0.045252\\0.088882\\0.081192\\0.005017\\-0.100250\\0.299749\end{bmatrix},
+$$
+
+con magnitudes $\|e_p\|=0.128608\,\mathrm{m}$ y $\|e_R\|=0.316109\,\mathrm{rad}$. El Jacobiano geométrico del apartado [4.1](#s4-1), evaluado en $q_0$, expresa $[v,\omega]$ en la base. Para dar a la orientación la escala seleccionada por el YAML ($s_R=0.25$), definimos $W=\mathrm{diag}(1,1,1,s_R,s_R,s_R)$, $J_w=WJ(q_0)$ y $e_w=We(q_0)$:
+
+$$
+J_w\approx\begin{bmatrix}
+-0.28396&-0.08649&-0.25117&-0.09920& 0.07618&0\\
+ 0.79979&-0.00868&-0.02520&-0.00995&-0.06416&0\\
+ 0&-0.82414&-0.43269&-0.07145&0&0\\
+ 0&-0.02496&-0.02496&-0.02496&0&0.16105\\
+ 0& 0.24875& 0.24875& 0.24875&0&0.19121\\
+ 0.25&0&0&0&-0.25&0
+\end{bmatrix},\qquad
+e_w\approx\begin{bmatrix}-0.045252\\0.088882\\0.081192\\0.001254\\-0.025063\\0.074937\end{bmatrix}.
+$$
+
+Ahora resolvemos el paso. La pseudoinversa truncada por SVD usa $\Delta q=J_w^+e_w$. DLS usa $\Delta q=(J_w^TJ_w+\lambda^2I)^{-1}J_w^Te_w$, con amortiguamiento $\lambda=0.05$. En esta iteración ningún paso supera $0.25\,\mathrm{rad}$, así que el límite no lo recorta y la búsqueda lineal acepta $\alpha=1$:
+
+| Método | $\Delta q$ (rad) | $q_1=q_0+\Delta q$ (rad) |
+|---|---|---|
+| Pseudoinversa | $[0.095045,-0.131835,0.068800,-0.032343,-0.204705,-0.006993]^T$ | $[0.195045,-0.531835,0.868800,-0.432343,0.595295,0.293007]^T$ |
+| DLS | $[0.096560,-0.124993,0.054212,-0.018427,-0.196709,-0.010858]^T$ | $[0.196560,-0.524993,0.854212,-0.418427,0.603291,0.289142]^T$ |
+
+El paso del Jacobiano es una aproximación local, por lo que después de actualizar volvemos a evaluar el MCD exacto. En esta primera actualización la pseudoinversa deja $0.011818\,\mathrm{m}$ y $0.004574\,\mathrm{rad}$; DLS deja $0.009534\,\mathrm{m}$ y $0.009505\,\mathrm{rad}$. DLS reduce el error lineal algo más en este paso, pero deja más error angular por la regularización. El proceso repite cálculo de error, Jacobiano, incremento y MCD hasta cumplir **ambas** tolerancias: $10^{-4}\,\mathrm{m}$ y $10^{-3}\,\mathrm{rad}$. Con esta semilla y parámetros, la pseudoinversa converge en 3 iteraciones y DLS en 4; sus residuos finales son, respectivamente, $(6.22\times10^{-7}\,\mathrm{m},1.32\times10^{-9}\,\mathrm{rad})$ y $(5.29\times10^{-5}\,\mathrm{m},3.75\times10^{-4}\,\mathrm{rad})$. El número de iteraciones depende de semilla, escala, amortiguamiento, paso y tolerancias.
 
 #### Integración práctica implementada
 
-El workspace de este apartado separa las ecuaciones MCI de la escena de Gazebo. Un YAML elige robot, método y objetivo de seis componentes; también declara la semilla y los parámetros numéricos. El nodo usa modelos DH1 explícitos que ya están definidos en el paquete: no extrae ni deriva el MCI desde el URDF. Los métodos geométrico y analítico devuelven candidatas; los iterativos devuelven configuración final, residuos, iteraciones y diagnóstico. Tras enviar las juntas al sistema de salto instantáneo, el nodo lee `/joint_states`, evalúa la FK DH1 de la postura aplicada y calcula los errores de posición y orientación respecto al objetivo.
+El workspace de este apartado separa las ecuaciones MCI de la escena de Gazebo. Un YAML elige robot, método y objetivo de seis componentes; también declara la semilla y los parámetros numéricos. El nodo usa modelos DH1 explícitos que ya están definidos en el paquete: no extrae ni deriva el MCI desde el URDF. Los métodos geométrico y analítico devuelven candidatas; los iterativos devuelven configuración final, residuos, iteraciones y diagnóstico. Tras enviar las juntas al sistema de salto instantáneo, el nodo lee `/joint_states`, evalúa la FK DH1 de la postura aplicada y calcula los errores de posición y orientación respecto al objetivo. El código se encuentra en el paquete ROS 2 [`manipulator_mci`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/3-MCI/Gazebo/src/manipulator_mci); el salto de juntas lo aplica [`manipulator_gz_teleport`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/3-MCI/Gazebo/src/manipulator_gz_teleport).
 
 | Componente | Responsabilidad |
 |---|---|
@@ -391,9 +430,11 @@ La MCI numérica combina MCD, error de pose y Jacobiano para iterar hacia un obj
 
 #### 🔧 Recursos prácticos realizados
 
-- **Código validado:** se implementaron y compararon los métodos estructurales y numéricos para los tres brazos, además del verificador por FK y el adaptador de salto. La tabla de resultados y las capturas de Gazebo aparecen en [3.1](#s3-1).
-- **TODO — Gráfica de convergencia:** representar por iteración los errores de posición y orientación para pseudoinversa y DLS, con casos convergentes y fallidos y una configuración próxima a singularidad.
-- **Capturas estáticas realizadas:** la comparación cuantitativa cubre los nueve casos; se incluye una captura representativa por brazo usando su método estructural. No se generó vídeo ni trayectoria. Si se quieren comparar visualmente varias ramas o posturas iniciales, se puede añadir en una revisión posterior.
+La gráfica compara pseudoinversa y DLS en tres ensayos del UR5e. En cada ensayo ambos parten de la misma semilla y reciben el mismo objetivo; las líneas discontinuas marcan las tolerancias independientes de posición y orientación. El caso cercano a singularidad comienza con $\sigma_{min}(WJ)=1.39\times10^{-4}$. El objetivo incompatible está fuera del alcance geométrico: los solvers no satisfacen las tolerancias, pero su estancamiento por sí solo no demostraría que el objetivo sea inalcanzable.
+
+![Errores de posición y orientación por iteración para pseudoinversa y DLS en casos alcanzable, incompatible y cercano a una singularidad del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-convergencia-pinv-dls.png)
+
+La [tabla de datos de la gráfica](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/3-MCI/mci-convergencia-pinv-dls.csv) conserva cada iteración y el menor valor singular del Jacobiano ponderado. El [script que la genera](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/3-MCI/tools/generar_grafica_convergencia.py) repite los parámetros y el algoritmo del paquete `manipulator_mci`.
 
 ## <a id="a4"></a>4. Jacobianos
 
