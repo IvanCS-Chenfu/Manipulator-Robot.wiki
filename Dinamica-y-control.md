@@ -466,7 +466,19 @@ Son algoritmos recursivos relacionados que calculan magnitudes distintas, no mé
 |---|---|---|---|
 | RNEA | $q,\dot q,\ddot q$ y gravedad | $\tau$ por pasadas directa e inversa | Es la llamada de dinámica inversa descrita para cada robot; el CSV permite evaluar las entradas editables. |
 | CRBA | $q$ y parámetros inerciales | $M(q)$ mediante la inercia compuesta | Su matriz coincide con la calculada desde Euler–Lagrange y con la extracción de RNEA por aceleraciones unitarias. |
-| ABA | $q,\dot q,\tau$ y gravedad | $\ddot q$ mediante dinámica directa recursiva | Resuelve el balance $M\ddot q+c+g=\tau$ sin construir explícitamente la inversa de $M$. Las magnitudes del ejemplo se evalúan en el CSV. |
+| ABA | $q,\dot q,\tau$ y gravedad | $\ddot q$ mediante dinámica directa recursiva | Resuelve el balance $M\ddot q+c+g=\tau$ sin construir explícitamente la inversa de $M$. El ejemplo numérico siguiente muestra su pasada escalar en una articulación. |
+
+**Ejemplo numérico común: péndulo rígido de una articulación**
+
+Para aislar las operaciones de cada algoritmo se usa un ejemplo didáctico de un solo eslabón, independiente de SCARA, UR5e y Gen3. El ángulo $q$ se mide desde la vertical hacia abajo. Se toman $m=2\,\mathrm{kg}$, distancia del centro de masa al eje $r=0.30\,\mathrm{m}$, inercia en el centro de masa $I_C=0.05\,\mathrm{kg\,m^2}$ y gravedad $g=9.81\,\mathrm{m/s^2}$. La postura es $q=30^\circ$, la velocidad $\dot q=0.80\,\mathrm{rad/s}$ y, para el cálculo inverso, la aceleración $\ddot q=1.20\,\mathrm{rad/s^2}$. En este caso de una sola articulación la inercia no cambia con $q$ y el término de velocidad es cero.
+
+| Algoritmo | Cálculo paso a paso | Resultado escalar |
+|---|---|---|
+| CRBA | Aplicar ejes paralelos para trasladar la inercia al eje articular: $I_O=I_C+mr^2=0.05+2(0.30)^2$. | $I_O=0.23\,\mathrm{kg\,m^2}$, inercia generalizada de la articulación. |
+| RNEA | Pasada directa: $\omega=\dot q=0.80\,\mathrm{rad/s}$ y $\alpha=\ddot q=1.20\,\mathrm{rad/s^2}$. Pasada inversa: sumar el momento inercial y el gravitatorio, $\tau=I_O\alpha+mgr\sin q=0.23(1.20)+2(9.81)(0.30)\sin(30^\circ)$. | $\tau=0.276+2.943=3.219\,\mathrm{N\,m}$. |
+| ABA | Con el par anterior, separar el sesgo gravitatorio y propagar la aceleración: $\ddot q=(\tau-mgr\sin q)/I_O=(3.219-2.943)/0.23$. | $\ddot q=1.20\,\mathrm{rad/s^2}$, recuperando la aceleración usada por RNEA. |
+
+La tabla contiene solo escalares de este ejemplo reducido, no matrices ni vectores numéricos de los tres brazos. Para SCARA RRP, UR5e y Kinova Gen3, las salidas siguen expresadas simbólicamente en las tablas SVG; los CSV son los recursos para evaluarlas con sus entradas editables. En una cadena de varias articulaciones, CRBA propaga inercias compuestas y ABA reduce recursivamente inercias y fuerzas articuladas; el cálculo de una articulación sirve para ver la aritmética elemental, no para sustituir esas recursiones.
 
 Este apartado compara las salidas de Euler–Lagrange y Newton–Euler. RNEA, CRBA y ABA se caracterizan por sus entradas, pasos y magnitudes de salida; no se usa Pinocchio ni se implementa un controlador.
 
