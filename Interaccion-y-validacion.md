@@ -712,6 +712,108 @@ Los componentes implementados se encuentran en [`dynamics.py`](https://github.co
 
 La simetría numérica máxima fue cero en las 30 matrices; se hicieron 160 solicitudes adicionales de RNEA con aceleración unitaria para comparar las matrices CRBA. En cada robot se usaron tres configuraciones fijadas y siete configuraciones generadas dentro de los límites de joints. Los errores observados son residuos de redondeo de coma flotante. Las pruebas cubren estados representativos y no constituyen una enumeración de todo el espacio continuo de configuraciones; el servicio recalcula las matrices y vectores para cada nueva solicitud.
 
+#### <a id="tf-control-cartesiano-trayectorias"></a>Control cartesiano de trayectorias desde URDF
+
+Este subapartado integra la pose cartesiana, el MCI y el control por torque en una única aplicación del Trabajo Final. La GUI acepta un objetivo para el efector final respecto de `base_link`, duración y **N**, el número de puntos uniformes que se usarán para aproximar el recorrido. La implementación actual usa una pose objetivo por ejecución; la interfaz separa esos datos en campos y podrá ampliarse más adelante a varios puntos de paso.
+
+##### GUI y convenciones
+
+La ventana presenta la pose actual medida y permite introducir la pose de destino. Las coordenadas `x`, `y` y `z` se expresan en metros; `roll`, `pitch` y `yaw` se introducen en grados y se convierten a radianes al enviar el mensaje. La duración debe ser positiva. **N** incluye los extremos, tiene un rango configurable de 2 a 1001 y su valor inicial es 101. La configuración de planificación establece también una duración máxima de 30 s.
+
+Al ejecutar, el perfil cartesiano actual usa una interpolación quíntica con velocidad y aceleración nulas en los extremos; la orientación recorre el arco más corto. Es una elección de esta implementación integrada. El GUI no expone todavía coeficientes o tipos de perfil.
+
+##### Flujo de datos y MCI
+
+1. El puente de Gazebo publica los estados articulares medidos.
+2. El planificador construye el modelo desde el URDF expandido y calcula la pose actual mediante MCD. Esa pose constituye el inicio del recorrido.
+3. En los N puntos cartesianos uniformes, resuelve el MCI con DLS usando la solución del punto anterior como semilla. Rechaza un plan si no converge dentro de tolerancia, excede límites, presenta saltos articulares grandes, se acerca demasiado a una singularidad o se desvía demasiado del recorrido al interpolar entre puntos. Si el usuario aumenta N, mejora el muestreo, aunque no garantiza por sí solo que un destino sea alcanzable.
+4. Interpola las soluciones articulares y genera referencias de posición, velocidad y aceleración a 200 Hz.
+5. El controlador combina la referencia con `/joint_states` y calcula los torques con `RigidBodyDynamics.inverse_dynamics`. El esfuerzo enviado a Gazebo se corrige con los signos y límites configurados para el modelo.
+
+Los nodos comparten el núcleo `manipulator_core` para MCD, Jacobiano, MCI y dinámica. El paquete admite las configuraciones incluidas para SCARA RRP, UR5e y Kinova Gen3. Cada lanzamiento aísla sus tópicos por robot para no cruzar estados o esfuerzos con los paquetes de 8.1 y 8.2.
+
+##### Construcción y ejecución
+
+Desde `Ejercicios/13-Trabajo_Final/Gazebo`, compila el paquete y sus dependencias:
+
+```bash
+colcon build --packages-up-to manipulator_cartesian_control
+source install/setup.bash
+ros2 launch manipulator_cartesian_control cartesian_control.launch.py
+```
+
+El robot predeterminado es UR5e. Se elige otro modelo con `robot:=scara_rrp` o `robot:=kinova_gen3`. `headless:=true` oculta la ventana de Gazebo; `gui:=false` oculta el panel de control.
+
+##### Registros y lectura del resultado
+
+El planificador escribe en `/tmp/manipulator_robot/` la pose objetivo, la pose medida, los errores cartesianos, el error de orientación, la singularidad mínima y la desviación máxima respecto del camino. El controlador registra por separado referencia y medida de cada joint y torques calculados y aplicados. El comando `plot_cartesian_control_log` recibe ambos CSV y genera gráficas de pose, errores, seguimiento articular y esfuerzos; su ruta de salida se configura con `--output-prefix`.
+
+Estas señales permiten distinguir tres cuestiones: si el MCI acepta el objetivo, si la referencia articular aproxima el camino cartesiano entre muestras y si el brazo medido sigue la referencia bajo torques. Las gráficas no prueban que las inercias del URDF coincidan con el modelo físico de Gazebo.
+
+##### Prueba inicial en Gazebo
+
+Se compiló `manipulator_cartesian_control` con sus dependencias y se ejecutó en Gazebo Harmonic, en modo headless, para los tres modelos. En cada caso se envió una trayectoria de 3 s con N=31. Las metas se calcularon aplicando un pequeño cambio articular conocido y transformándolo a una pose mediante el MCD del URDF; así se probó una ruta alcanzable desde la configuración inicial.
+
+Las figuras superponen la pose cartesiana deseada (azul), el MCD de la referencia articular (naranja) y la pose calculada desde los joints medidos en Gazebo (verde):
+
+| Robot | Error cartesiano máximo: posición/orientación | Desviación máxima del camino: posición/orientación | Saturaciones |
+|---|---:|---:|---:|
+| SCARA RRP | 0,101 mm / 4,65×10⁻⁵ rad | 0,097 mm / 3,53×10⁻⁵ rad | 0 |
+| UR5e | 0,099 mm / 2,83×10⁻⁴ rad | 0,071 mm / 1,18×10⁻⁴ rad | 0 |
+| Kinova Gen3 | 0,093 mm / 5,07×10⁻⁴ rad | 0,098 mm / 4,08×10⁻⁴ rad | 0 |
+
+**SCARA RRP**
+
+![Trayectoria cartesiana deseada y pose real del SCARA RRP](images/control_cartesiano_trabajo_final_scara_rrp.png)
+
+**UR5e**
+
+![Trayectoria cartesiana deseada y pose real del UR5e](images/control_cartesiano_trabajo_final_ur5e.png)
+
+**Kinova Gen3**
+
+![Trayectoria cartesiana deseada y pose real del Kinova Gen3](images/control_cartesiano_trabajo_final_kinova_gen3.png)
+
+En estas ejecuciones, los errores de posición se mantuvieron alrededor de 0,1 mm y los de orientación por debajo de 5,1×10⁻⁴ rad. El registro articular tuvo 1000 muestras por prueba y no mostró saturación de esfuerzo. Es una primera comprobación con desplazamientos pequeños, no valida toda la zona de trabajo ni demuestra equivalencia física entre los parámetros del URDF y Gazebo.
+
+Después se validó también el flujo interactivo completo: con Gazebo y la ventana Tkinter abiertos, se introdujo desde la GUI un destino UR5e cercano (X=0,497 m, Y=0,133 m, Z=0,488 m), duración de 3 s y N=31. El planificador aceptó la consigna enviada por el botón, el controlador registró 1000 ciclos y no hubo saturaciones en los seis joints.
+
+![Trayectoria cartesiana deseada y pose medida en Gazebo para la consigna enviada desde la GUI del UR5e](images/control_cartesiano_trabajo_final_ur5e_gui_20261201.png)
+
+En esta ejecución, el error máximo fue 0,100 mm en posición y 1,41×10⁻⁴ rad en orientación; al final quedó en 0,047 mm y 1,41×10⁻⁴ rad, respectivamente. La desviación máxima respecto al camino interpolado fue 0,094 mm y 2,31×10⁻⁵ rad. Las curvas deseada, MCD de la referencia articular y pose medida quedan prácticamente superpuestas en traslación. Es una confirmación puntual de la ruta desde el GUI, no una prueba extensa de metas o posturas.
+
+La prevalidación rechazó además una consigna SCARA de 10 mm en X con el resto de la pose fijo: aun con N=101, el mejor residuo en una muestra fue 0,113 mm y 3,8×10⁻⁴ rad, por encima de la tolerancia de posición de 0,1 mm. El brazo permaneció quieto. Después, una meta alcanzable derivada del MCD completó el recorrido con N=31. Aumentar N refina la discretización, pero no garantiza la convergencia.
+
+##### Errores frecuentes
+
+| Error frecuente | Cómo corregirlo |
+|---|---|
+| Introducir RPY en radianes | La GUI pide grados para roll, pitch y yaw; el nodo convierte esos valores a radianes. |
+| Pedir una meta fuera del espacio alcanzable o incompatible con límites | Usa el estado y el mensaje del planificador para revisar la meta; no se inicia una trayectoria rechazada. |
+| Aumentar N esperando corregir toda desviación | N refina la discretización del MCI, pero no resuelve una meta inalcanzable ni elimina singularidades. Cambia la meta o el recorrido. |
+| Ver desviación entre la curva cartesiana y el movimiento del brazo | Separa el error de aproximación del planificador del error de seguimiento articular; consulta ambos CSV y sus gráficas. |
+
+##### 💡 Resumen
+
+La GUI recibe pose, duración y N. El planificador calcula una ruta cartesiana desde la medida actual, la convierte en muestras articulares con MCI DLS y valida límites y continuidad. El control por torque siguió las trayectorias de prueba en los tres modelos sin saturaciones. El usuario da por terminado este subapartado; los resultados mostrados corresponden a recorridos pequeños y no certifican toda la zona de trabajo ni la equivalencia física URDF/SDF.
+
+##### 🔗 Contenido relacionado
+
+| Contenido | Relación |
+|---|---|
+| [Control de trayectorias articulares y cartesianas](Dinamica-y-control#a8) | Apartado 8, con ejemplos prácticos de interpolación, GUI y seguimiento por torque. |
+| [Dinámica del manipulador](Dinamica-y-control#a6) | Fuente del modelo dinámico que usa el controlador computed-torque. |
+| [Compensación por gravedad](Dinamica-y-control#a7) | Trabajo previo con la dinámica del URDF y limitaciones observadas. |
+
+##### 📚 Fuentes de implementación
+
+| Fuente | Parte que implementa |
+|---|---|
+| `Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_cartesian_control/manipulator_cartesian_control/gui_node.py` | Entradas de pose, duración, N, parada y visualización de pose y estado. |
+| `.../planner_node.py` | Interpolación cartesiana, MCI DLS, validaciones y registro cartesiano. |
+| `.../controller_node.py` | Control computed-torque desde estados medidos y dinámica URDF. |
+| `.../launch/cartesian_control.launch.py` y `config/` | Selección del robot, escena Gazebo, tópicos, ganancias y tolerancias. |
+
 ### Vídeos de la demostración
 
 En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2 los marcos articulares calculados por el MCD.
