@@ -667,6 +667,51 @@ NO ALCANZADA en Gazebo: no se llegó dentro de las tolerancias. Error residual m
 
 Los casos inalcanzables muestran la respuesta del solver ante estos objetivos concretos y las restricciones de cada URDF. Un residuo distinto de cero no demuestra por sí solo la causa física ni constituye una prueba general de la frontera del espacio de trabajo. Las seis imágenes son capturas estáticas del resultado final, no vídeos ni una trayectoria temporal.
 
+#### Cálculo dinámico a partir del URDF
+
+El paquete `manipulator_dynamics` añade al núcleo común una evaluación propia de la dinámica rígida. No emplea Pinocchio, no inicia Gazebo, no se suscribe a `/joint_states` y no envía consignas. El cliente le proporciona un estado articular para calcular sus magnitudes; por tanto, se puede evaluar una postura medida o una configuración hipotética sin mover el brazo.
+
+Al iniciar el nodo, el launch selecciona el robot y los links base/efector, expande el URDF o Xacro y construye una vez el modelo dinámico. De cada link toma masa, origen del centro de masa y tensor de inercia; de cada joint, tipo, eje y transformación de origen. Convierte la inercia de cada cuerpo a su representación espacial y conserva los cuerpos conectados mediante joints fijos, como la herramienta. La cadena y sus parámetros quedan preparados para las solicitudes posteriores. Si encuentra un joint móvil fuera de la cadena seleccionada, aborta con un diagnóstico en vez de calcular silenciosamente un modelo incompleto.
+
+Para cada solicitud, el servicio `ComputeDynamics` recibe `joint_names`, `position`, `velocity`, `acceleration` y la gravedad (o indica que se use `gravity_base` del YAML). Empareja las entradas por nombre y las reordena según la cadena del URDF. Con el algoritmo de inercia compuesta CRBA obtiene $M(q)$. Mediante RNEA obtiene el par completo, el sesgo gravitatorio y los términos dependientes de velocidad:
+
+$$
+g(q)=\mathrm{RNEA}(q,0,0,\mathbf g),\qquad
+c(q,\dot q)=\mathrm{RNEA}(q,\dot q,0,\mathbf g)-g(q),
+$$
+
+$$
+\tau=\mathrm{RNEA}(q,\dot q,\ddot q,\mathbf g)
+=M(q)\ddot q+c(q,\dot q)+g(q).
+$$
+
+La respuesta contiene los nombres articulares, los grados de libertad, $M$ aplanada por filas y los vectores $c$, $g$ y $\tau$. Las componentes de esfuerzo se expresan en N·m para joints rotativos y N para prismáticos. Así, el apartado 7 podrá usar $g(q)$ para compensar gravedad y el apartado 8 podrá usar las magnitudes dinámicas al seguir trayectorias, sin mezclar esos controladores con este nodo de cálculo. La gravedad del YAML se expresa en `base_link`; las posiciones y sus derivadas usan radianes para joints rotativos y metros para prismáticos.
+
+En el workspace, cambia `robot` en [`dynamics.yaml`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics/config/dynamics.yaml), compila y ejecuta:
+
+```bash
+colcon build
+source install/setup.bash
+ros2 launch manipulator_dynamics dynamics.launch.py
+```
+
+Ejemplo de solicitud para UR5e en reposo, usando la gravedad configurada:
+
+```bash
+ros2 service call /manipulator/compute_dynamics manipulator_dynamics_interfaces/srv/ComputeDynamics \
+  "{joint_names: [shoulder_pan_joint, shoulder_lift_joint, elbow_joint, wrist_1_joint, wrist_2_joint, wrist_3_joint], position: [0.0, -1.57, 1.57, -1.57, -1.57, 0.0], velocity: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], acceleration: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], use_configured_gravity: true, gravity: [0.0, 0.0, 0.0]}"
+```
+
+Los componentes implementados se encuentran en [`dynamics.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/dynamics.py), [`dynamics_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics/manipulator_dynamics/dynamics_node.py) y [`ComputeDynamics.srv`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics_interfaces/srv/ComputeDynamics.srv). Se llamó al servicio ROS 2 real en tres configuraciones por robot. Para cada estado se verificaron las dimensiones y finitud de las salidas, la simetría y positividad de $M$, sus columnas mediante RNEA con aceleración unitaria y la identidad $\tau=M\ddot q+c+g$. También se cambió el orden de los joints enviados para comprobar la asociación por nombre.
+
+| Robot | Estados probados | $\lambda_{\min}(M)$ mínima observada | Error máximo CRBA/RNEA | Error máximo $\tau-(M\ddot q+c+g)$ |
+|---|---:|---:|---:|---:|
+| SCARA RRP | 3 | $2.17\times10^{-2}$ | $1.11\times10^{-16}$ | $8.89\times10^{-16}$ |
+| UR5e | 3 | $3.47\times10^{-4}$ | $7.61\times10^{-15}$ | $4.06\times10^{-15}$ |
+| Kinova Gen3 | 3 | $2.55\times10^{-4}$ | $5.32\times10^{-15}$ | $3.56\times10^{-15}$ |
+
+La simetría numérica máxima fue cero en las nueve matrices; se hicieron 48 solicitudes adicionales de RNEA con aceleración unitaria para comparar las nueve matrices CRBA. Los errores observados son residuos de redondeo de coma flotante. Las pruebas cubren estados representativos y no constituyen una enumeración de todo el espacio continuo de configuraciones; el servicio recalcula las matrices y vectores para cada nueva solicitud.
+
 ### Vídeos de la demostración
 
 En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2 los marcos articulares calculados por el MCD.
@@ -679,7 +724,7 @@ En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2
 
 ### Código y recursos pendientes
 
-El MCD y el Jacobiano se integran en el workspace de Gazebo. Los archivos principales son [`urdf_graph.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/urdf_graph.py), [`jacobian.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/jacobian.py), [`jacobian_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_jacobian/manipulator_jacobian/jacobian_node.py), [`dh.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/dh.py), [`mcd_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/mcd_node.py), [`gazebo_joint_state_bridge.cpp`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_gz_joint_state_bridge/src/gazebo_joint_state_bridge.cpp) y [`mcd.launch.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/launch/mcd.launch.py).
+El MCD, el Jacobiano y la evaluación dinámica se integran en el workspace. Los archivos principales son [`urdf_graph.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/urdf_graph.py), [`jacobian.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/jacobian.py), [`dynamics.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/dynamics.py), [`dynamics_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics/manipulator_dynamics/dynamics_node.py), [`ComputeDynamics.srv`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics_interfaces/srv/ComputeDynamics.srv), [`jacobian_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_jacobian/manipulator_jacobian/jacobian_node.py), [`dh.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/dh.py), [`mcd_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/manipulator_mcd/mcd_node.py), [`gazebo_joint_state_bridge.cpp`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_gz_joint_state_bridge/src/gazebo_joint_state_bridge.cpp) y [`mcd.launch.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_mcd/launch/mcd.launch.py).
 
 - **TODO — Pruebas:** diseñar casos unitarios para MCD, MCI, Jacobianos, dinámica, datos incompletos y características no soportadas.
 - **TODO — Comparador:** implementar evaluación propia/Pinocchio para matrices, vectores y pares bajo entradas idénticas.
