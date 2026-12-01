@@ -609,83 +609,200 @@ flowchart LR
 | [Modern Robotics, cap. 9: Trajectory Generation](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Diferencia entre trayectoria temporal y movimiento de referencia |
 | [Modern Robotics, cap. 11: Robot Control](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Control de movimiento con entradas de velocidad, par o fuerza |
 
-### <a id="s8-1"></a>8.1. Referencia, estado y error
+### <a id="s8-1"></a>8.1. Generación y seguimiento articular por torque
 
-Una trayectoria contiene valores deseados que cambian con el tiempo; en seguimiento articular puede expresarse como $(q_d(t),\dot q_d(t),\ddot q_d(t))$. El robot tiene estados medidos o estimados $(q(t),\dot q(t))$. Un error de posición articular sencillo es $e=q_d-q$, aunque el tratamiento de una articulación continua debe considerar el camino angular más corto según la tarea.
+En este subapartado se ejecuta una trayectoria en espacio articular para SCARA RRP, UR5e o Kinova Gen3. La GUI ofrece un control deslizante por joint para elegir el destino y un control común para la duración. Cada movimiento empieza desde las posiciones y velocidades medidas en `/joint_states` y termina en el destino con velocidad final cero. Los joints rotativos se muestran en grados; el joint prismático del SCARA se muestra en metros. Internamente las referencias usan radianes y metros.
 
-En control cartesiano, la referencia describe pose y a menudo velocidad del efector. Su error requiere comparar poses en un marco común; restar componentes de orientación como números ordinarios puede fallar cuando cambia la parametrización.
+#### Trayectoria cúbica
 
-#### Generar no es seguir
+Para cada joint, el generador ajusta un polinomio de tercer grado
 
-La generación decide qué referencia temporal se desea recorrer, con condiciones iniciales/finales y restricciones. El controlador compara referencia y estado y produce comandos. Esta wiki no duplica las curvas polinómicas ni otros métodos generales: enlaza a [Métodos Matemáticos](https://github.com/IvanCS-Chenfu/M-todos-Matem-ticos/wiki), donde la generación de trayectorias está prevista.
+$$
+q_d(t)=a_0+a_1t+a_2t^2+a_3t^3,\qquad 0\leq t\leq t_f,
+$$
 
-#### Muestreo, retardo y métricas
+que satisface $q_d(0)=q_0$, $\dot q_d(0)=\dot q_0$, $q_d(t_f)=q_f$ y $\dot q_d(t_f)=0$. Los valores iniciales proceden del estado medido al recibir el objetivo. La posición es cúbica, la velocidad cuadrática y la aceleración lineal en el tiempo. El paquete reutiliza la clase `GenTrayPol3` de `lib_tray` y publica cada muestra de $q_d$, $\dot q_d$ y $\ddot q_d$.
 
-La referencia se evalúa y el controlador actualiza a una frecuencia finita. Retardos, periodos variables, saturaciones y ruido pueden aumentar el error. Para comparar controladores, se registran los mismos datos y se usan métricas como error máximo, error cuadrático medio, suavidad de comando y violaciones de límites.
+#### Seguimiento por torque
+
+El controlador obtiene la posición $q$ y velocidad $\dot q$ actuales de `/joint_states`. Para joints continuos, el error de posición se reduce al ángulo equivalente de menor magnitud. La aceleración de comando combina la aceleración de referencia y una realimentación PD:
+
+$$
+e=q_d-q,\qquad \dot e=\dot q_d-\dot q,\qquad
+\ddot q_{cmd}=\ddot q_d+K_p e+K_d\dot e.
+$$
+
+El modelo dinámico calcula el esfuerzo requerido para producir esa aceleración:
+
+$$
+\tau_{modelo}=M(q)\ddot q_{cmd}+c(q,\dot q)+g(q)+B\dot q.
+$$
+
+En la implementación se utiliza `RigidBodyDynamics.inverse_dynamics` del Trabajo Final, que ejecuta RNEA sobre el URDF e incluye el amortiguamiento viscoso declarado. Devuelve exactamente el mismo esfuerzo que `RigidBodyDynamics.compute(...).torque`, pero evita construir CRBA, la matriz de masa y los términos que el lazo no necesita. El temporizador del controlador trabaja a 200 Hz nominales, con periodo configurable. El esfuerzo se adapta a la convención de Gazebo configurada por joint y se limita al máximo que declara el URDF. Una pérdida de actualización de `/joint_states` detiene el envío de esfuerzos. **Detener y sostener** cancela la trayectoria y usa la postura medida como destino de sostén; al finalizar normalmente, el controlador sostiene el destino pedido.
+
+#### GUI, ejecución y registro
+
+El paquete `manipulator_joint_trajectory` lanza escena, bridges, generador, controlador y GUI. Se selecciona un brazo con el argumento `robot` (`scara_rrp`, `ur5e` o `kinova_gen3`). Desde `repo/Ejercicios/8-Trayectorias/Gazebo`, tras cargar ROS 2, Gazebo y el workspace del Trabajo Final:
+
+```bash
+colcon build --merge-install
+source install/setup.bash
+ros2 launch manipulator_joint_trajectory trajectory.launch.py robot:=ur5e
+```
+
+Los argumentos `headless:=true` y `gui:=false` permiten ocultar Gazebo o la interfaz de control, respectivamente. Al ejecutar se registra en `/tmp/manipulator_robot/` un CSV con tiempos, referencia, medición, error, aceleración ordenada, esfuerzo del modelo, esfuerzo aplicado y saturación. El registro conserva dos segundos de sostén tras finalizar o detener el movimiento. Para generar dos gráficas desde ese archivo:
+
+```bash
+ros2 run manipulator_joint_trajectory plot_log /tmp/manipulator_robot/joint_trajectory_ur5e_<fecha>.csv
+```
+
+La primera gráfica compara referencia y posición medida; la segunda muestra error y esfuerzo aplicado. Conviene observar el error durante todo el movimiento y comprobar que el actuador no esté saturado, no solo comparar la postura final.
+
+#### Resultados de seguimiento en Gazebo
+
+Las figuras muestran pruebas de 2 s con destinos articulares moderados, registradas con los modelos y parámetros de este repositorio. La referencia se traza en azul y la medida en naranja. Las diferencias transitorias muestran el error de seguimiento; en el SCARA, invertir el signo enviado para el joint prismático hacía que se alejara del objetivo. Con el signo positivo la medida se aproxima al destino. Esta convención de puente no cambia el signo de $g(q)$ calculado por el modelo.
+
+| Robot | Posición deseada y medida | Error y esfuerzo aplicado |
+|---|---|---|
+| SCARA RRP | ![Seguimiento de posición del SCARA RRP](images/scara_rrp_seguimiento_posicion.png) | ![Error y esfuerzo del SCARA RRP](images/scara_rrp_seguimiento_error_esfuerzo.png) |
+| UR5e | ![Seguimiento de posición del UR5e](images/ur5e_seguimiento_posicion.png) | ![Error y esfuerzo del UR5e](images/ur5e_seguimiento_error_esfuerzo.png) |
+| Kinova Gen3 | ![Seguimiento de posición de Kinova Gen3](images/kinova_gen3_seguimiento_posicion.png) | ![Error y esfuerzo de Kinova Gen3](images/kinova_gen3_seguimiento_error_esfuerzo.png) |
+
+Las figuras se regeneraron tras reiniciar el equipo, sin otras simulaciones activas y con Gazebo headless. Cada prueba duró 2 s, empezó desde las posiciones medidas y usó colas de estado/referencia de una muestra; se aplicaron pasos de $+0.05/-0.05$ rad a los joints rotativos y $+0.01$ m al prismático SCARA. Ningún ensayo saturó el esfuerzo. Los errores pico fueron $1.68\times10^{-4}$ rad y $0.032$ mm en SCARA, $0.0101$ rad en la muñeca 3 del UR5e y $0.0106$ rad en el joint 7 de Gen3. Los residuos máximos al final fueron $3.0\times10^{-8}$ rad en SCARA, $0.00251$ rad en UR5e y $0.00219$ rad en Gen3. Los picos bajaron notablemente frente a los ensayos previos con carga/jitter altos; el residuo terminal del UR5e no mejoró en la misma proporción. Como también se cambió de GUI a headless, no se puede atribuir toda la diferencia únicamente al reinicio. Estos ensayos muestran mejor seguimiento bajo baja carga, pero no certifican el modelo ni un ajuste final del controlador.
+
+La temporización respalda que la ejecución anterior contribuía al desfase. Tras el reinicio, el periodo nominal de 5 ms tuvo percentil 95 de 5.22 ms en SCARA, 5.06 ms en UR5e y 5.10 ms en Gen3. La edad p95 de `/joint_states` fue de 1.36, 1.16 y 1.21 ms; la de la referencia, 2.53, 3.73 y 1.15 ms. RNEA consumió menos de 0.92 ms de CPU en p95 en los tres brazos. En los ensayos anteriores el periodo p95 llegó a 17.7 ms y las edades de estado/referencia rondaron 18–20 ms. La comparación sugiere que la carga y el jitter explicaban buena parte del error transitorio; no separa por completo el efecto de reiniciar el sistema del modo headless. La consistencia numérica interna de la dinámica sí se verificó por separado, pero todavía no se ha demostrado que todos los parámetros dinámicos del URDF coincidan con los usados por Gazebo. Por tanto, las figuras diagnostican el seguimiento, pero no certifican el modelo ni un ajuste final del controlador.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Llamar trayectoria a una lista de puntos sin tiempo | Aclara si hay parametrización temporal y qué derivadas están disponibles. |
-| Comparar poses en marcos diferentes | Lleva referencia y medición a un marco común. |
-| Evaluar solo la posición final | Registra error durante todo el movimiento y comandos aplicados. |
-| Ignorar retardo y frecuencia de actualización | Mide timestamps y compara el periodo real con el esperado. |
+| Confundir grados de la GUI con radianes del modelo | Mantén explícita la conversión en la interfaz; ROS y la dinámica reciben radianes. |
+| Construir la curva desde una postura nominal y no desde la medida | Captura $q_0$ y $\dot q_0$ de `/joint_states` al recibir cada objetivo. |
+| Dejar la referencia activa al terminar | Publica el punto final, detén el generador y cambia el controlador a sostén del destino. |
+| Enviar el esfuerzo correcto con la convención de signo equivocada | Comprueba el sentido del movimiento y valida por joint el signo específico del bridge de Gazebo. |
+| Evaluar solo el error final | Revisa la curva completa, el CSV, los esfuerzos y la columna de saturación. |
 
 #### 💡 Resumen
 
-El seguimiento usa una referencia temporal y un estado real para calcular un error y emitir órdenes. Generación de referencia y control de seguimiento son etapas distintas.
+La GUI produce un destino y una duración. `GenTrayPol3` genera la referencia cúbica desde la medida actual; el controlador usa $q$, $\dot q$ y sus errores para ordenar aceleración y calcular el esfuerzo mediante dinámica inversa. La comparación entre referencia y estado real permite evaluar el seguimiento durante el movimiento.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Generación de trayectorias](https://github.com/IvanCS-Chenfu/M-todos-Matem-ticos/wiki) | Aporta la referencia que el controlador consumirá. |
-| [Límites de movimiento](Cinematica-y-restricciones#s5-4) | Restringen la referencia y el comando. |
-| [Impedancia](Interaccion-y-validacion#a10) | Define una dinámica objetivo durante interacción, además del seguimiento de pose. |
+| [6. Modelo dinámico del manipulador](#a6) | Calcula los esfuerzos inversos que requiere la aceleración ordenada. |
+| [7. Compensación por gravedad](#a7) | El término $g(q)$ forma parte del esfuerzo aplicado en cada muestra. |
+| [Límites de movimiento](Cinematica-y-restricciones#s5-4) | Restringen los destinos disponibles y los esfuerzos se limitan según el URDF. |
+| [8.2. Seguimiento articular y cartesiano](#s8-2) | Extenderá la referencia de destino a poses cartesianas usando el MCI. |
 
-#### 📚 Bibliografía del subapartado
+#### 📚 Bibliografía y fuentes
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, caps. 9 y 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Referencias temporales y control de movimiento. |
+| [Modern Robotics, cap. 9: Trajectory Generation](https://modernrobotics.northwestern.edu/chapters/chapter9/) | Generación de trayectorias polinómicas y condiciones temporales. |
+| [Modern Robotics, 11.4: Motion Control with Torque or Force Inputs](https://modernrobotics.northwestern.edu/nu-gm-book-resource/11-4-motion-control-with-torque-or-force-inputs-part-1-of-3/) | Control proporcional/derivativo y seguimiento con entrada de torque o fuerza. |
+| Implementación `GenTrayPol3` de `lib_tray` reutilizada en el paquete | Cálculo de coeficientes cúbicos y evaluación de posición, velocidad y aceleración. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recurso pendiente
 
-- **TODO — Código:** consumir una referencia generada en otra herramienta y registrar estados, errores, saturación y tiempos sin implementar el generador aquí.
-- **TODO — Gráfica:** mostrar referencia y estado medido junto al error articular durante todo el movimiento.
-- **TODO — Vídeo:** ejecutar una trayectoria lenta en los tres brazos y comparar desviación observable y gráfica.
+- **TODO — Vídeos:** grabar tres vídeos, uno del SCARA RRP, otro del UR5e y otro de Kinova Gen3, mostrando cada brazo mientras ejecuta una trayectoria. Acompañar cada movimiento con sus gráficas CSV de referencia y medida para relacionar lo observado con el error de seguimiento. El usuario realizará las grabaciones.
 
 ### <a id="s8-2"></a>8.2. Seguimiento articular y cartesiano
 
-En **seguimiento articular**, las referencias se definen por joint y el controlador trabaja directamente sobre $q$. En **seguimiento cartesiano**, la tarea se describe para el efector; se requiere transformar el error de tarea en movimiento articular mediante el MCI, el Jacobiano o un método de control operacional.
+Este subapartado ejecuta una ruta del efector en coordenadas respecto de `base_link`. La GUI permite introducir $x,y,z$ en metros, roll/pitch/yaw en grados, duración y **N**, el número entero de puntos que se usan para la interpolación. N incluye tanto la pose inicial medida como la meta; el valor inicial es 101 y se admiten entre 2 y 1001.
 
-#### Seguimiento articular
+#### De la pose cartesiana a la referencia articular
 
-Una ley proporcional-derivativa idealizada puede escribirse como
+Al recibir una meta, el planificador calcula la pose inicial con el MCD aplicado al último `/joint_states` completo. La posición se interpola en línea recta y la orientación sigue el arco geodésico más corto en $SO(3)$. Una ley temporal quíntica lleva el progreso de cero a uno con velocidad y aceleración nulas en ambos extremos.
 
-$$
-\tau = K_p(q_d-q) + K_d(\dot q_d-\dot q) + g(q),
-$$
+El planificador evalúa esa pose en N instantes equiespaciados y resuelve el MCI DLS en cada uno. La configuración de un punto sirve como semilla del siguiente para conservar la rama articular. Antes de iniciar el movimiento, genera una interpolación quíntica de Hermite entre las soluciones articulares y la comprueba a la frecuencia del controlador. Así N controla el muestreo de la trayectoria cartesiana y del MCI, mientras las referencias articulares siguen actualizándose a 200 Hz.
 
-si la interfaz permite mandar pares y si la convención de signos corresponde. Es un ejemplo conceptual; el desempeño depende de dinámica, ganancias, saturación, muestreo y actuadores. Los fundamentos generales de estabilidad y selección de ganancias se enlazan a [Controladores](https://github.com/IvanCS-Chenfu/Controladores/wiki).
+La planificación se rechaza antes de mover el brazo si el MCI no alcanza alguna muestra dentro de tolerancia, una articulación cruza sus límites, aparece un salto superior al permitido, el Jacobiano queda demasiado próximo a singularidad o el MCD de la interpolación articular se separa demasiado del camino cartesiano. El estado de la GUI informa la causa; si el error se debe a la aproximación entre muestras, se puede aumentar N. Una pose completa de seis componentes también puede ser incompatible con el SCARA, cuyas articulaciones no permiten alcanzar cualquier orientación.
 
-#### Seguimiento cartesiano
+#### Seguimiento por torque y ejecución
 
-El controlador cartesiano intenta regular posición/orientación del efector. Puede usar el Jacobiano para traducir velocidad de tarea en velocidad articular o el modelo dinámico para producir pares. La elección debe atender singularidades, redundancia, límites y colisiones. No basta con que la pose deseada sea alcanzable: el brazo también debe seguir una referencia temporal viable.
+Una vez validada toda la ruta, se publican en el tópico de referencia la posición, velocidad y aceleración articulares deseadas. El paquete reutiliza el controlador computed-torque de 8.1, que lee la medida articular, calcula los errores PD y obtiene esfuerzos mediante la dinámica inversa RNEA. Por tanto, el MCI genera la referencia; la dinámica y el lazo articular existentes producen los torques.
+
+El paquete independiente `manipulator_cartesian_trajectory` lanza escena, bridges, planificador, controlador y GUI. Su uso es:
+
+```bash
+cd /ruta/a/8-Trayectorias/Gazebo
+colcon build --merge-install
+source install/setup.bash
+ros2 launch manipulator_cartesian_trajectory cartesian.launch.py robot:=ur5e
+```
+
+La GUI presenta los campos de pose, duración y N, además de **Calcular y ejecutar** y **Detener y sostener**. Espera a que el brazo esté en reposo antes de aceptar una nueva meta. Los tópicos ROS se aíslan por robot bajo `/manipulator/cartesian_trajectory/<robot>/`, de modo que no se mezclan las medidas ni los vectores de esfuerzo con una instancia de 8.1 que siga abierta.
+
+#### Comprobación interactiva del lanzamiento
+
+Se abrió Gazebo junto con el GUI cartesiano seleccionando el UR5e (6DoF) con el comando anterior. El puente recibió el modelo UR5e y el planificador se inició con `tool0` como eslabón final. El usuario probó la interfaz y confirmó que funciona correctamente. Esta comprobación valida el arranque interactivo del paquete; los resultados cuantitativos de los tres robots que siguen proceden de las ejecuciones headless descritas abajo.
+
+Cada ejecución escribe un registro cartesiano con las poses pedidas y medidas, errores, desviación del camino interpolado y valor singular mínimo. El controlador guarda en otro CSV las referencias articulares, medidas, errores, esfuerzos y saturación. El comando siguiente consume ambos registros y genera cuatro figuras:
+
+```bash
+ros2 run manipulator_cartesian_trajectory plot_cartesian_log \
+  /tmp/manipulator_robot/cartesian_trajectory_ur5e_<fecha>.csv \
+  /tmp/manipulator_robot/cartesian_joint_control_ur5e_<fecha>.csv \
+  --robot ur5e --output-prefix /ruta/a/repo/Figuras/8-Trayectorias/cartesiano/ur5e
+```
+
+#### Resultados de seguimiento en Gazebo
+
+Se validó cada brazo en una ejecución headless de 2 s con N=31. Las metas se obtuvieron aplicando pequeños cambios articulares conocidos a la postura inicial y calculando después su pose con el MCD, por lo que las tres metas de prueba eran alcanzables. Ninguna ejecución saturó esfuerzos. Las gráficas permiten distinguir tres cosas: la pose deseada frente a la medida por Gazebo, el error de seguimiento frente al error geométrico de interpolación, y las referencias articulares y esfuerzos que generó el controlador.
+
+##### SCARA RRP
+
+El error pico fue 0.084 mm en posición y $2.59\times10^{-4}$ rad en orientación; el error articular pico fue $3.02\times10^{-5}$ rad. No hubo saturación.
+
+| Pose deseada, medida y MCD de referencia | Error cartesiano e interpolación |
+|---|---|
+| ![Pose cartesiana deseada y medida del SCARA RRP](images/scara_rrp_cartesiana.png) | ![Errores cartesianos del SCARA RRP](images/scara_rrp_errores_cartesianos.png) |
+
+| Seguimiento articular | Esfuerzo aplicado |
+|---|---|
+| ![Seguimiento articular del SCARA RRP](images/scara_rrp_articular.png) | ![Esfuerzos del SCARA RRP](images/scara_rrp_esfuerzos.png) |
+
+##### UR5e
+
+El error pico fue 0.084 mm en posición y 0.00522 rad en orientación. El error articular pico fue 0.00543 rad y el error articular terminal máximo, 0.00123 rad. No hubo saturación.
+
+| Pose deseada, medida y MCD de referencia | Error cartesiano e interpolación |
+|---|---|
+| ![Pose cartesiana deseada y medida del UR5e](images/ur5e_cartesiana.png) | ![Errores cartesianos del UR5e](images/ur5e_errores_cartesianos.png) |
+
+| Seguimiento articular | Esfuerzo aplicado |
+|---|---|
+| ![Seguimiento articular del UR5e](images/ur5e_articular.png) | ![Esfuerzos del UR5e](images/ur5e_esfuerzos.png) |
+
+##### Kinova Gen3
+
+El error pico fue 0.123 mm en posición y 0.00450 rad en orientación. El error articular pico fue 0.00476 rad y el error articular terminal máximo, 0.00095 rad. No hubo saturación.
+
+| Pose deseada, medida y MCD de referencia | Error cartesiano e interpolación |
+|---|---|
+| ![Pose cartesiana deseada y medida de Kinova Gen3](images/kinova_gen3_cartesiana.png) | ![Errores cartesianos de Kinova Gen3](images/kinova_gen3_errores_cartesianos.png) |
+
+| Seguimiento articular | Esfuerzo aplicado |
+|---|---|
+| ![Seguimiento articular de Kinova Gen3](images/kinova_gen3_articular.png) | ![Esfuerzos de Kinova Gen3](images/kinova_gen3_esfuerzos.png) |
+
+En los tres robots, el MCD de la referencia articular queda cerca de la ruta cartesiana: la desviación pico fue 0.084 mm y $2.44\times10^{-4}$ rad en SCARA, 0.067 mm y $1.75\times10^{-4}$ rad en UR5e, y 0.052 mm y $9.6\times10^{-5}$ rad en Gen3. La diferencia entre esas curvas y la medida muestra el error dinámico del seguimiento; fue mayor en orientación en UR5e y Gen3 que en SCARA, aunque sus errores articulares finales quedaron por debajo de 0.0013 rad. Los esfuerzos aplicados permanecieron dentro de los límites URDF.
+
+Son recorridos cortos y de amplitud pequeña, adecuados para verificar la cadena GUI→interpolación→MCI→referencia→control por torque. No prueban rutas extensas, metas cercanas a singularidades ni equivalencia física entre los parámetros dinámicos del URDF y Gazebo. No apareció una desviación sistemática que justifique cambiar por ahora los apartados 6 o 7; esa conclusión se limita a estas pruebas.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Suponer que un lazo articular produce una línea recta de herramienta | Calcula el MCD a lo largo de la referencia articular. |
-| Suponer que seguir pose cartesiana evita límites | Verifica soluciones articulares y velocidad en cada instante. |
-| Ignorar singularidad al convertir velocidad cartesiana | Monitoriza rango/condicionamiento y limita o modifica la tarea. |
-| Comparar dos controladores con ganancias y condiciones distintas | Mantén iguales referencia, condiciones y métricas al comparar el backend del modelo. |
+| Elegir una N demasiado baja | El MCI o la comprobación del camino pueden rechazar la ruta por salto articular o desviación; aumenta N y vuelve a calcular. |
+| Introducir una pose cartesiana imposible | La GUI informa el error del MCI y no inicia el movimiento; comprueba el alcance, la orientación y los límites del brazo. |
+| Ignorar la proximidad a una singularidad | Revisa el valor singular mínimo del plan; el planificador rechaza rutas bajo el umbral configurado. |
+| Interpretar una ruta interpolada como una línea seguida exactamente por el brazo | Compara la pose cartesiana pedida con el MCD de la referencia articular y con la pose medida en Gazebo. |
 
 #### 💡 Resumen
 
-El seguimiento articular regula variables de las juntas; el cartesiano regula el efector y requiere cinemática inversa/diferencial. Ambos deben evaluarse con límites, dinámica y error temporal.
+El seguimiento cartesiano interpola la pose del efector, resuelve el MCI en N muestras y entrega una referencia articular suave al mismo controlador por torque de 8.1. Las gráficas separan el error de interpolación del error real de seguimiento y muestran también estados articulares y esfuerzos.
 
 #### 🔗 Contenido relacionado
 
@@ -693,20 +810,22 @@ El seguimiento articular regula variables de las juntas; el cartesiano regula el
 |---|---|
 | [Jacobianos](Cinematica-y-restricciones#a4) | Conectan velocidades articulares y cartesianas. |
 | [Singularidades](Cinematica-y-restricciones#s5-2) | Condicionan seguimiento en espacio cartesiano. |
+| [8.1. Seguimiento articular por torque](#s8-1) | Proporciona el controlador computed-torque reutilizado por este paquete. |
 | [Control de fuerza](Interaccion-y-validacion#a11) | Añade regulación de interacción cuando el efector está en contacto. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Movimiento controlado con entradas articulares y espacio operacional. |
-| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Relación de velocidad mediante Jacobiano. |
+| [Modern Robotics, cap. 9: Trajectory Generation](https://modernrobotics.northwestern.edu/chapters/chapter9/) | Parametrización temporal de una trayectoria y perfiles de movimiento. |
+| [Modern Robotics, cap. 5](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Cinemática directa, inversa y relación de velocidad mediante el Jacobiano. |
+| [Modern Robotics, 11.4: Motion Control with Torque or Force Inputs](https://modernrobotics.northwestern.edu/nu-gm-book-resource/11-4-motion-control-with-torque-or-force-inputs-part-1-of-3/) | Control computed-torque con realimentación articular, reutilizado desde 8.1. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos pendientes
 
-- **TODO — Código, paquete de control de trayectorias:** implementar un caso articular y otro cartesiano con métricas comunes; mostrar límites y estado del controlador.
-- **TODO — Gráfica:** comparar errores, comandos y proximidad a límites/singularidades para ambas representaciones.
-- **TODO — Vídeo:** mostrar el mismo objetivo en RViz2/Gazebo con referencias articulares y cartesianas.
+- **TODO — Vídeo del SCARA RRP:** grabar una trayectoria cartesiana alcanzable con Gazebo y la GUI visibles; mostrar la traslación del joint prismático y las gráficas sincronizadas de pose deseada, medida, error, referencia articular y esfuerzo. El vídeo debe ayudar a relacionar el movimiento del SCARA con sus tres grados de libertad y sus restricciones de orientación. El usuario realizará la grabación.
+- **TODO — Vídeo del UR5e:** grabar una trayectoria cartesiana alcanzable con la GUI y Gazebo visibles; mostrar el recorrido del efector y las gráficas de pose deseada/medida, error, referencia articular y esfuerzo para sus seis grados de libertad. El usuario realizará la grabación.
+- **TODO — Vídeo de Kinova Gen3:** grabar una trayectoria cartesiana alcanzable con la GUI y Gazebo visibles; mostrar el movimiento y las gráficas de pose deseada/medida, error, referencia articular y esfuerzo, relacionando la solución articular continua con sus siete joints. El usuario realizará la grabación.
 
 ---
 
