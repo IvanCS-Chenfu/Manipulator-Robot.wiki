@@ -706,11 +706,11 @@ Los componentes implementados se encuentran en [`dynamics.py`](https://github.co
 
 | Robot | Estados probados | $\lambda_{\min}(M)$ mínima observada | Error máximo CRBA/RNEA | Error máximo $\tau-(M\ddot q+c+g)$ |
 |---|---:|---:|---:|---:|
-| SCARA RRP | 3 | $2.17\times10^{-2}$ | $1.11\times10^{-16}$ | $8.89\times10^{-16}$ |
-| UR5e | 3 | $3.47\times10^{-4}$ | $7.61\times10^{-15}$ | $4.06\times10^{-15}$ |
-| Kinova Gen3 | 3 | $2.55\times10^{-4}$ | $5.32\times10^{-15}$ | $3.56\times10^{-15}$ |
+| SCARA RRP | 10 | $1.77\times10^{-2}$ | $1.11\times10^{-16}$ | $8.89\times10^{-16}$ |
+| UR5e | 10 | $3.44\times10^{-4}$ | $1.60\times10^{-14}$ | $7.11\times10^{-15}$ |
+| Kinova Gen3 | 10 | $2.42\times10^{-4}$ | $7.78\times10^{-15}$ | $7.11\times10^{-15}$ |
 
-La simetría numérica máxima fue cero en las nueve matrices; se hicieron 48 solicitudes adicionales de RNEA con aceleración unitaria para comparar las nueve matrices CRBA. Los errores observados son residuos de redondeo de coma flotante. Las pruebas cubren estados representativos y no constituyen una enumeración de todo el espacio continuo de configuraciones; el servicio recalcula las matrices y vectores para cada nueva solicitud.
+La simetría numérica máxima fue cero en las 30 matrices; se hicieron 160 solicitudes adicionales de RNEA con aceleración unitaria para comparar las matrices CRBA. En cada robot se usaron tres configuraciones fijadas y siete configuraciones generadas dentro de los límites de joints. Los errores observados son residuos de redondeo de coma flotante. Las pruebas cubren estados representativos y no constituyen una enumeración de todo el espacio continuo de configuraciones; el servicio recalcula las matrices y vectores para cada nueva solicitud.
 
 ### Vídeos de la demostración
 
