@@ -36,6 +36,8 @@
 
   - [Control cartesiano de impedancia desde URDF](#tf-control-cartesiano-impedancia)
 
+  - [Control de fuerza desde URDF](#tf-control-fuerza-urdf)
+
 ## <a id="a9"></a>9. Contacto y agarre
 
 **Pregunta que responde:** ¿qué cambia cuando el manipulador toca un objeto y cómo se describe una sujeción? El contacto introduce fuerzas y restricciones que no aparecen en el movimiento libre.
@@ -1154,6 +1156,132 @@ El Trabajo Final conecta el URDF con una impedancia cartesiana de pose: el núcl
 | [Hogan, “Impedance Control: An Approach to Manipulation: Part I—Theory”](https://doi.org/10.1115/1.3140702) | Relación dinámica entre movimiento y esfuerzo durante la interacción. |
 | [Lynch y Park, *Modern Robotics*, capítulo 11](https://modernrobotics.northwestern.edu/chapters/chapter11/) | Control de impedancia y wrench en espacio de tarea. |
 
+#### <a id="tf-control-fuerza-urdf"></a>Control de fuerza desde URDF
+
+Este subapartado integra en el Trabajo Final el controlador explicado en [11.1](#s11-1). La aportación del Trabajo Final es usar la cadena y los parámetros del URDF seleccionado para obtener pose, Jacobiano del punto de contacto, dinámica y gravedad desde `manipulator_core`. El paquete del apartado 11 conserva las dos estrategias y las dos etapas; no se crea un segundo cálculo cinemático o dinámico.
+
+##### Flujo del URDF a los esfuerzos articulares
+
+1. El launch selecciona el robot y expande su URDF; la escena inserta el sensor ForceTorque simulado en serie con la herramienta.
+2. `manipulator_core` construye la cadena entre `base_link` y el enlace del efector. El controlador obtiene MCD y dinámica desde ese modelo; calcula el Jacobiano geométrico y lo traslada al punto de contacto definido por `tip_offset`.
+3. Antes de tocar la mesa, el usuario aproxima la herramienta desde la GUI. La reacción del sensor detecta el contacto; entonces el controlador fija la posición tangencial y conserva la orientación alcanzada.
+4. En bucle abierto, el controlador calcula la contribución normal mediante $J_p^T w_d$ y añade compensación de gravedad. Registra la fuerza simulada y el error, pero estos no corrigen el esfuerzo.
+5. En bucle cerrado, la medición se transforma al marco de tarea y el PI limitado usa $e_F=F_d-F_m$ para corregir la magnitud normal antes de proyectarla con $J_p^T$. Un PD cartesiano sigue XY en ambos modos.
+6. La etapa de punto mantiene la fuerza normal. Si la configuración habilita la línea, el usuario introduce el extremo y duración; el robot recorre el segmento XY mientras conserva la regulación de fuerza en Z.
+
+La medición no implica que el robot físico lleve un sensor en su efector. Se usa el sensor de Gazebo en ambos modos para evaluar $e_F$; solo realimenta el canal de fuerza en el modo cerrado. Las convenciones de marcos y signos y la derivación de la selección híbrida están desarrolladas en [11.1](#s11-1).
+
+##### Modos y etapas en YAML
+
+El experimento se selecciona en `config/force_control.yaml`. El launch valida los valores antes de iniciar la escena:
+
+```yaml
+robot: kinova_gen3
+experiment:
+  strategy: cerrado
+  stages: [punto, linea]
+  force_n: 2.0
+```
+
+| Campo | Valores | Efecto |
+|---|---|---|
+| `robot` | `scara_rrp`, `ur5e`, `kinova_gen3` | Selecciona URDF, cadena, herramienta, límites y escena. |
+| `experiment.strategy` | `abierto`, `cerrado` | Define la estrategia inicial. La GUI la muestra seleccionada y permite cambiarla antes de iniciar; sin GUI, el controlador mantiene el valor YAML. |
+| `experiment.stages` | `[punto]`, `[punto, linea]` | Habilita la retención de fuerza en el punto y, opcionalmente, la etapa de línea posterior. Una línea sin contacto previo no es una configuración válida. |
+| `experiment.force_n` | Número mayor que 0 y no superior a `max_force` | Valor inicial de fuerza que muestra el panel. |
+
+La etapa de línea sigue necesitando el contacto en el punto para establecer su origen. Con `[punto]`, el botón de línea queda deshabilitado y el controlador rechaza igualmente mensajes de línea. La interfaz mantiene los campos del extremo y duración para una ejecución con ambas etapas.
+
+##### Construcción y ejecución
+
+Compila primero el workspace del Trabajo Final, que proporciona `manipulator_core`, el lector URDF, la escena y los puentes; después compila el workspace del control de fuerza:
+
+```bash
+cd repo/Ejercicios/13-Trabajo_Final/Gazebo
+colcon build
+source install/setup.bash
+cd ../../11-Control-de-Fuerza/Gazebo
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch manipulator_force_control force_control.launch.py
+```
+
+El YAML instalado fija la configuración predeterminada. Se puede pasar una copia distinta con `config:=/ruta/force_control.yaml` y sobreescribir el robot con `robot:=ur5e`, `robot:=scara_rrp` o `robot:=kinova_gen3`. En el panel, el usuario inicia el movimiento manual, ajusta la orientación disponible y se acerca hasta el contacto. La etapa de línea se ejecuta después de que el controlador indique que está manteniendo la fuerza.
+
+##### Resultados y alcance
+
+El recurso práctico del [apartado 11.1](#s11-1) valida las leyes de control; aquí se comprobó además la integración del YAML, el launch y las cadenas URDF. Se hicieron seis lanzamientos independientes en Gazebo Harmonic: ambos modos en los tres robots, con consigna de 2 N y etapas `[punto, linea]`. En cada ejecución se movió la herramienta manualmente hasta detectar contacto y se recorrieron 5 cm en 5 s. Los CSV completos registraron 200 Hz; cada línea tuvo 1000 muestras y mantuvo la señal del sensor válida y el contacto detectado durante las 1000 muestras. Ningún esfuerzo articular se saturó.
+
+La tabla muestra la fuerza del punto durante los últimos 0,5 s de mantenimiento (después de la rampa de referencia) y las métricas de los 5 s de línea. El rango de línea conserva los transitorios; el error XY es la distancia entre la referencia tangencial y la posición medida.
+
+| Robot | Modo YAML | Fuerza media en punto [N] | Fuerza media en línea [N] | Rango en línea [N] | Error XY medio/máximo [mm] | Saturación |
+|---|---|---:|---:|---:|---:|---|
+| SCARA RRP | Cerrado | 1,999 | 2,000 | 1,9995–2,0000 | 4,01 / 4,59 | No |
+| SCARA RRP | Abierto | 1,982 | 1,982 | 1,9821–1,9821 | 3,99 / 4,57 | No |
+| UR5e | Cerrado | 2,003 | 1,994 | 1,4774–4,1195 | 3,23 / 4,08 | No |
+| UR5e | Abierto | 2,015 | 2,021 | 1,9003–4,1366 | 3,22 / 4,16 | No |
+| Kinova Gen3 | Cerrado | 2,009 | 2,002 | 0,0376–2,6809 | 2,84 / 3,06 | No |
+| Kinova Gen3 | Abierto | 2,030 | 2,022 | 1,9647–4,0317 | 2,90 / 3,38 | No |
+
+En estas seis ejecuciones, la fuerza media de la línea quedó a menos de 0,023 N de la consigna de 2 N. El seguimiento tangencial mantuvo el error medio entre 2,84 y 4,01 mm. Los rangos revelan picos que la media oculta: por ejemplo, el Gen3 cerrado bajó brevemente a 0,038 N y el UR5e abierto alcanzó 4,137 N. El contacto no se perdió y la fuerza volvió a la referencia; aun así, estos transitorios muestran que no debe evaluarse el controlador solo por la media. En esta prueba el modo abierto también quedó cerca de 2 N, pero no corrige errores de modelo mediante la medición.
+
+Las figuras comparan fuerza deseada/medida, error y recorrido XY durante la línea. Los CSV conservan ambas fases a 20 Hz para consulta; las cifras de la tabla se calcularon sobre los registros completos de 200 Hz.
+
+**SCARA RRP — comparación de estrategias**
+
+![Fuerza, error y seguimiento XY para SCARA RRP en bucle abierto y cerrado](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/control_fuerza/scara_rrp_comparacion.png)
+
+**UR5e — comparación de estrategias**
+
+![Fuerza, error y seguimiento XY para UR5e en bucle abierto y cerrado](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/control_fuerza/ur5e_comparacion.png)
+
+**Kinova Gen3 — comparación de estrategias**
+
+![Fuerza, error y seguimiento XY para Kinova Gen3 en bucle abierto y cerrado](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/control_fuerza/kinova_gen3_comparacion.png)
+
+Los seis registros muestreados están en [`repo/Figuras/13-Trabajo_Final/control_fuerza/datos/`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Figuras/13-Trabajo_Final/control_fuerza/datos). La integración muestra que una misma ley aprovecha el modelo URDF compartido en tres cadenas diferentes. Son resultados de una única configuración simulada por modo y robot; no prueban estabilidad para cualquier ganancia, carga, contacto o paso temporal, ni convierten la lectura simulada en una medición disponible en el hardware.
+
+##### ⚠️ Errores frecuentes
+
+| Error frecuente | Cómo corregirlo |
+|---|---|
+| Configurar `linea` sin `punto` | La línea necesita una posición de contacto como origen; usa `[punto, linea]`. |
+| Escribir un modo distinto de `abierto` o `cerrado` | El launch valida el YAML antes de iniciar Gazebo y comunica los valores admitidos. |
+| Usar el sensor simulado como si fuera parte del URDF real | El sensor se instrumenta en Gazebo para la demostración; el modo abierto no usa su error en el mando. |
+| Comparar solo la fuerza media | Revisa también transitorios, error, contacto, saturación y seguimiento XY, en particular en bucle abierto. |
+| Atribuir la fuerza de tarea solo a `manipulator_core` | El núcleo aporta modelo y dinámica; el controlador de fuerza forma el wrench, lo proyecta y gestiona la interacción. |
+
+##### 💡 Resumen
+
+El Trabajo Final conecta el URDF, `manipulator_core` y el controlador de fuerza del apartado 11. El YAML escoge el robot, la estrategia inicial y si se ejecuta solo el punto o también la línea. El bucle abierto calcula esfuerzos con $J_p^T$ y gravedad sin corregir con la medición; el cerrado corrige la fuerza con el error de sensor simulado. En ambos, la tarea combina contacto normal con movimiento tangencial.
+
+##### 🔗 Contenido relacionado
+
+| Contenido | Relación |
+|---|---|
+| [Control de fuerza durante el contacto](#s11-1) | Explica ecuaciones, bucle abierto/cerrado, selección híbrida, signos y medición. |
+| [Jacobiano geométrico](Cinematica-y-restricciones#a4) | Relaciona el wrench en el punto de contacto con los esfuerzos articulares. |
+| [Cálculo dinámico desde URDF](#tf-dinamica) | Proporciona la dinámica y los esfuerzos gravitatorios del modelo. |
+| [Control cartesiano de trayectorias](#tf-control-cartesiano-trayectorias) | Contrasta seguimiento de posición cartesiana y fuerza normal regulada. |
+| [Control cartesiano de impedancia](#tf-control-cartesiano-impedancia) | Compara regulación directa de fuerza con respuesta dinámica ante el wrench externo. |
+
+##### 📚 Fuentes de implementación
+
+| Fuente | Parte que implementa |
+|---|---|
+| [`force_control.yaml`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/11-Control-de-Fuerza/Gazebo/src/manipulator_force_control/config/force_control.yaml) | Selección de robot, estrategia inicial, etapas y parámetros del experimento. |
+| [`force_control.launch.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/11-Control-de-Fuerza/Gazebo/src/manipulator_force_control/launch/force_control.launch.py) | Expansión URDF, instrumentación simulada, carga YAML y configuración de nodos. |
+| [`controller_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/11-Control-de-Fuerza/Gazebo/src/manipulator_force_control/manipulator_force_control/controller_node.py) | Jacobiano del contacto, gravedad, canal de fuerza, detección de contacto y registro. |
+| [`gui_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/11-Control-de-Fuerza/Gazebo/src/manipulator_force_control/manipulator_force_control/gui_node.py) | Aproximación manual, estrategia inicial y habilitación de la etapa de línea. |
+
+##### 📚 Fuentes
+
+| Fuente utilizada | Concepto respaldado |
+|---|---|
+| [Raibert y Craig, “Hybrid Position/Force Control of Manipulators”](https://doi.org/10.1115/1.3139652) | Asignación de movimiento y fuerza a direcciones de tarea compatibles. |
+| [Modern Robotics, § 11.6: Hybrid Motion-Force Control](https://modernrobotics.northwestern.edu/nu-gm-book-resource/11-6-hybrid-motion-force-control/) | Jacobiano traspuesto y combinación de consignas de fuerza y movimiento. |
+| [Gazebo Harmonic: sistema ForceTorque](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1ForceTorque.html) | Sensor fuerza/par simulado en una unión de Gazebo. |
+
 ### Vídeos de la demostración
 
 En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2 los marcos articulares calculados por el MCD.
@@ -1171,7 +1299,7 @@ El MCD, el Jacobiano y la evaluación dinámica se integran en el workspace. Los
 - **TODO — Pruebas:** diseñar casos unitarios para MCD, MCI, Jacobianos, dinámica, datos incompletos y características no soportadas.
 - **TODO — Comparador:** implementar evaluación propia/Pinocchio para matrices, vectores y pares bajo entradas idénticas.
 - **TODO — Comparación de control:** usar una única ley con backends intercambiables y métricas reproducibles.
-- **TODO — Vídeo global del Trabajo Final:** integrar MCI, Jacobianos, dinámica, control cartesiano de trayectorias e impedancia de pose; mostrar en Gazebo una perturbación conocida, la recuperación de posición y orientación y las gráficas de error y esfuerzo, y cerrar con la comparación propia/Pinocchio. La demostración práctica del MCD ya está enlazada arriba; la aplicación de control cartesiano ya tiene pruebas iniciales en los tres modelos. Los tres vídeos específicos del apartado 10 continúan pendientes de grabación por el usuario.
+- **TODO — Vídeo global del Trabajo Final:** integrar MCI, Jacobianos, dinámica, control cartesiano de trayectorias, impedancia de pose y control de fuerza; mostrar en Gazebo la respuesta de los brazos ante una perturbación, el contacto y la línea con fuerza regulada, junto a las gráficas, y cerrar con la comparación propia/Pinocchio. La demostración práctica del MCD ya está enlazada arriba; la aplicación de control cartesiano y las pruebas de interacción cuentan con resultados en los tres modelos. Los vídeos específicos de los apartados 10 y 11 siguen pendientes de grabación por el usuario.
 
 ### Posibles ampliaciones
 
