@@ -148,78 +148,117 @@ El efector aplica fuerzas a través de contactos. Un agarre estable depende de l
 
 ## <a id="a10"></a>10. Control de impedancia
 
-**Pregunta que responde:** ¿cómo diseñar la relación entre el error de movimiento y la fuerza que el robot ejerce cuando interactúa con el entorno?
+**Pregunta que responde:** ¿cómo especificar cuánto se desvía el efector cuando recibe una fuerza externa, y cómo controlar que esa respuesta sea estable y predecible?
 
 ### 🧠 Mapa del apartado
 
 ```mermaid
 flowchart LR
-    A["10.1 Impedancia deseada"] --> B["Comportamiento en contacto"]
-    click A "#s10-1" "Ir a impedancia"
-    click B "#s10-1" "Ir a respuesta de contacto"
+    A["9. Contacto y agarre"] --> B["10.1 Respuesta dinámica deseada"] --> C["11.1 Regulación de fuerza"]
+    click A "#a9" "Ir a contacto y agarre"
+    click B "#s10-1" "Ir a la relación dinámica"
+    click C "#s11-1" "Ir a regulación de fuerza"
 ```
 
 ### 📚 Fuentes del apartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Hogan, “Impedance Control: An Approach to Manipulation”](https://doi.org/10.1115/1.3140702) | Impedancia como relación dinámica para manipulación e interacción |
-| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Control de movimiento y fuerza de manipuladores |
+| [Hogan, “Impedance Control: An Approach to Manipulation: Part I—Theory”](https://doi.org/10.1115/1.3140702) | La interacción se diseña especificando una relación dinámica entre las variables de movimiento y esfuerzo en el punto de interacción. |
+| [Lynch y Park, *Modern Robotics*, cap. 11](https://modernrobotics.northwestern.edu/chapters/chapter11/) | Diferencia entre objetivos de control de movimiento, fuerza e impedancia y respuesta transitoria de segundo orden. |
 
 ### <a id="s10-1"></a>10.1. Relación dinámica entre movimiento y fuerza
 
-La impedancia mecánica describe cómo una interacción de fuerza se relaciona con el movimiento resultante. En un controlador de impedancia se busca que el error de la herramienta responda como una masa, amortiguador y resorte virtuales:
+Cuando el efector se mueve en el aire, un controlador de posición intenta llevarlo a una referencia. Al tocar o recibir un empuje, esa estrategia puede seguir tratando de eliminar cualquier desviación. El control de impedancia plantea otra pregunta: **¿qué movimiento debe resultar de la fuerza que recibe el efector?** En vez de imponer una posición o una fuerza aisladas, se busca que el robot presente una relación dinámica elegida entre movimiento y esfuerzo.
+
+Para fijar la convención, consideremos primero una coordenada cartesiana y una pose deseada constante. Sea $x$ la posición actual del efector, $x_d$ la deseada y $e=x-x_d$ su desviación. Sea $F_{ext}$ la fuerza que el entorno aplica sobre el robot, positiva en la dirección de esa fuerza. Un modelo objetivo de masa, amortiguador y resorte virtual es
 
 $$
-M_d\ddot e + D_d\dot e + K_d e = W_{ext},
+M_d\ddot e + D_d\dot e + K_d e = F_{ext}.
 $$
 
-como modelo objetivo simplificado para una tarea cartesiana y una convención de signo fijada. $M_d$, $D_d$ y $K_d$ son matrices o parámetros deseados; no son necesariamente la masa, amortiguamiento y rigidez física del brazo.
+En más dimensiones, las magnitudes son vectores y $M_d$, $D_d$ y $K_d$ son matrices deseadas. En esta ecuación, no representan necesariamente la masa, el amortiguamiento ni la rigidez física del brazo: describen la respuesta que el controlador intenta obtener en el espacio de tarea. Si la fuerza externa se mantiene y el sistema alcanza un equilibrio sin velocidad ni aceleración, el modelo escalar da $e=F_{ext}/K_d$. Por ejemplo, con $F_{ext}=10\,\mathrm{N}$ y $K_d=500\,\mathrm{N/m}$, el equilibrio ideal queda a $e=0.02\,\mathrm{m}$, es decir, 20 mm de la referencia. La rigidez determina así cuánto cede el efector ante esa carga; la masa y el amortiguamiento determinan el transitorio.
+
+Para una pose completa se agrupan tres componentes de traslación y tres de orientación en un vector local de error y un *wrench* (fuerza y momento). El error de orientación debe calcularse con una convención angular declarada; no se deben restar sin más ángulos de Euler cerca de discontinuidades. El modelo lineal es una aproximación local, alrededor de la pose de trabajo. Las componentes traslacionales y rotacionales tienen unidades distintas, por lo que las matrices y sus parámetros deben identificarse por eje y expresarse en un marco de tarea indicado.
 
 #### Rigidez y cumplimiento
 
-Una rigidez grande reduce desviaciones ante fuerzas pequeñas, pero puede producir fuerzas elevadas ante errores de modelo o contacto rígido. Una rigidez menor permite más desplazamiento y cumplimiento. El amortiguamiento reduce oscilación; la inercia virtual determina la respuesta acelerativa. Estos parámetros tienen unidades diferentes y deben elegirse en marcos y ejes de tarea declarados.
+| Parámetro deseado | Función en el modelo | Unidades por eje traslacional | Unidades por eje rotacional |
+|---|---|---|---|
+| $M_d$ | Determina la aceleración ante la fuerza o el momento resultante. | kg | kg·m² |
+| $D_d$ | Disipa movimiento y condiciona el sobreimpulso y el asentamiento. | N·s/m | N·m·s/rad |
+| $K_d$ | Relaciona una desviación sostenida con la fuerza o el momento restaurador. | N/m | N·m/rad |
 
-La impedancia no es lo mismo que fijar una posición rígida ni que imponer una fuerza constante. Especifica una relación dinámica. Una implementación práctica depende de la capacidad de aplicar pares o de una estructura interna adecuada; los límites de hardware/simulación deben hacerse explícitos.
+Una rigidez grande reduce la desviación ante una carga dada, aunque puede exigir esfuerzos mayores. Una rigidez pequeña permite más cumplimiento y más desplazamiento. Un amortiguamiento insuficiente puede dejar oscilaciones; aumentarlo puede reducirlas, pero el resultado también depende de la masa aparente, del retardo, del muestreo y de los límites de esfuerzo. Por ello no basta con llamar “alta” o “baja” a una ganancia: hay que indicar el eje, el marco, las unidades y el resto de parámetros usados.
 
-#### Impedancia y admitancia
+La implementación práctica captura la pose medida al iniciar y regula posición y orientación del efector en las direcciones alcanzables. Para ello define un wrench virtual
 
-En términos funcionales, una estrategia de impedancia produce esfuerzos en respuesta a movimiento/error; una estrategia de admitancia recibe fuerza y produce una referencia de movimiento. La diferencia depende de qué variable se mide y cuál se controla en la arquitectura física. Esta wiki presenta el concepto para el manipulador, no la configuración de una interfaz ROS 2.
+$$
+F_v=-K(x-x_d)-D\dot{x},\qquad
+M_v=-K_R e_R-D_R\omega
+$$
+
+y proyecta el *wrench* a esfuerzos articulares con el Jacobiano geométrico completo: $\tau_{cmd}=g(q)+J(q)^T\begin{bmatrix}F_v\\M_v\end{bmatrix}$. El error angular $e_R$ se calcula con el vector logarítmico de $R R_d^T$ en `base_link`, y $\omega$ es la velocidad angular en el mismo marco. La GUI permite aplicar pulsos conocidos de fuerza o par y recapturar la pose objetivo. La dinámica de masa propia del robot sigue presente, pero la GUI no configura una matriz de masa virtual independiente. Los esfuerzos se limitan según el URDF. El SCARA solo puede recuperar orientaciones compatibles con sus tres articulaciones.
+
+#### Impedancia articular y cartesiana
+
+En el espacio articular se formula la respuesta usando desviaciones de las coordenadas $q$ y esfuerzos articulares. En el espacio cartesiano se formula respecto al movimiento y el *wrench* del efector. La relación cinemática de velocidades y esfuerzos usa un Jacobiano y convenciones compatibles: una fuerza cartesiana no se puede aplicar como si fuera un vector de pares. La transposición del Jacobiano proyecta el *wrench* a esfuerzos articulares, con el signo fijado según se describa la acción del entorno sobre el robot o la del robot sobre el entorno.
+
+La impedancia articular puede ser útil si el objetivo se expresa directamente como configuración del brazo; la cartesiana sirve para definir cómo debe ceder el efector. Ninguna permite controlar movimiento en direcciones que la cadena no puede realizar. Esto es relevante al comparar SCARA RRP, UR5e y Kinova Gen3: la prueba debe elegir perturbaciones realizables en cada configuración y declarar las direcciones restringidas. La demostración prevista usará impedancia cartesiana y aplicará el control por torque, apoyándose en la dinámica del apartado 6 y la compensación por gravedad del 7.
+
+#### Diferencia frente al control de posición, fuerza y admitancia
+
+El seguimiento de posición del apartado 8 intenta reducir el error de una referencia; ante una perturbación, su prioridad sigue siendo recuperar esa referencia. El control de impedancia define el comportamiento dinámico deseado durante la desviación. El control de fuerza, que se desarrolla en el apartado 11, busca regular una fuerza objetivo. La admitancia es otra arquitectura de interacción: mide una fuerza y la usa para generar o modificar una referencia de movimiento. La terminología concreta depende de qué variable mide y cuál regula el sistema; por eso una implementación debe describir sus señales y no solo etiquetarse como “complaciente”.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Llamar impedancia a cualquier PD | Identifica la relación dinámica objetivo entre movimiento y wrench. |
-| Aumentar rigidez para corregir cualquier error | Revisa fuerzas de contacto, límites, retardo y estabilidad. |
-| Comparar matrices de rigidez en marcos distintos | Expresa parámetros y error en el mismo marco de tarea. |
-| Suponer que una orden de posición permite impedancia real | Comprueba qué entradas y mediciones tiene el sistema y limita la afirmación. |
+| Llamar impedancia a cualquier controlador PD | Comprueba si se especifica una relación dinámica entre la desviación y la fuerza, y si la arquitectura puede producirla. |
+| Interpretar rigidez baja como fuerza controlada | Una menor rigidez permite más desviación; no garantiza una fuerza constante. |
+| Cambiar rigidez sin revisar amortiguamiento ni límites | Registra el transitorio y los esfuerzos; la saturación puede impedir la respuesta objetivo. |
+| Comparar parámetros definidos en marcos distintos | Expresa desviación, fuerza y matrices en el mismo marco y con el mismo orden de componentes. |
+| Probar una dirección inalcanzable en uno de los brazos | Selecciona una perturbación compatible con la cadena y registra qué direcciones quedan restringidas. |
+| Tratar la fuerza del plugin como una medición de contacto | Distingue la perturbación conocida que se aplica de una lectura de sensor o de una fuerza estimada. |
 
 #### 💡 Resumen
 
-El control de impedancia configura una respuesta dinámica entre movimiento y fuerza. Rigidez, amortiguamiento e inercia virtual determinan cumplimiento y respuesta, condicionados por el modelo y la interfaz de control.
+El control de impedancia busca una relación dinámica elegida entre el movimiento del efector y el *wrench* externo. Rigidez, amortiguamiento e inercia virtual condicionan cuánto cede y cómo responde en el tiempo. La ley debe expresarse en un marco y unos ejes realizables, y su implementación depende del modelo dinámico, del Jacobiano, de la interfaz de esfuerzos y de sus límites.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
+| [Jacobiano](Cinematica-y-restricciones#a4) | Relaciona velocidad cartesiana con velocidad articular y permite proyectar el *wrench* a esfuerzos articulares. |
+| [Modelo dinámico](Dinamica-y-control#a6) | Aporta la dinámica del manipulador usada por un controlador por torque. |
 | [Compensación por gravedad](Dinamica-y-control#a7) | Ayuda a separar esfuerzo de sostén del comportamiento de interacción deseado. |
-| [Contacto y agarre](#a9) | Define la interacción física sobre la que actúa la impedancia. |
-| [Control de fuerza](#a11) | Regula fuerza objetivo de forma más directa en ejes seleccionados. |
-| [Controladores](https://github.com/IvanCS-Chenfu/Controladores/wiki) | Introduce estabilidad y realimentación generales. |
+| [Seguimiento de trayectorias](Dinamica-y-control#a8) | Sirve de contraste: allí se intenta seguir la referencia de posición; aquí se define la respuesta ante una fuerza externa. |
+| [Contacto y agarre](#a9) | Introduce la interacción física y los marcos necesarios para describir la fuerza externa. |
+| [Control de fuerza](#a11) | Persigue regular una fuerza objetivo; la impedancia especifica una respuesta dinámica ante el movimiento y el esfuerzo. |
+| [Controladores](https://github.com/IvanCS-Chenfu/Controladores/wiki) | Aporta fundamentos generales de realimentación y control. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Hogan, 1985](https://doi.org/10.1115/1.3140702) | Fundamento de impedancia para interacción entre manipulador y entorno. |
-| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Contexto de control de movimiento y fuerza en robots. |
+| [Hogan, “Impedance Control: An Approach to Manipulation: Part I—Theory”](https://doi.org/10.1115/1.3140702) | Fundamento de diseñar una relación dinámica entre variables de movimiento y esfuerzo durante la interacción. |
+| [Lynch y Park, *Modern Robotics*, capítulo 11](https://modernrobotics.northwestern.edu/chapters/chapter11/) | Diferencia entre objetivos de control de movimiento, fuerza e impedancia y propiedades de la respuesta transitoria. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recurso práctico implementado localmente
 
-- **TODO — Código, paquete de impedancia:** implementar una relación de impedancia en tarea y registrar error, wrench y parámetros configurados.
-- **TODO — Gráfica:** comparar desplazamiento y fuerza con dos rigideces y amortiguamientos, manteniendo igual contacto.
-- **TODO — Vídeo:** perturbar el efector contra una superficie y contrastar respuesta rígida y complaciente.
+- **Código creado:** `repo/Ejercicios/10-Control-de-Impedancia/Gazebo`. `manipulator_impedance` captura pose y velocidad del efector desde el URDF, aplica impedancia lineal y angular, compensa la gravedad y proyecta el *wrench* con el Jacobiano geométrico completo. La GUI selecciona impedancia baja/alta y envía pulsos configurables de fuerza o par; el puente `manipulator_gz_wrench_bridge` transforma el *wrench* de `base_link` a `world` y lo aplica con `ApplyLinkWrench`. Un watchdog retira la perturbación si deja de recibir refrescos.
+- **Cobertura implementada:** SCARA RRP, UR5e y Kinova Gen3. El CSV registra fuerza/par externos, pose, error lineal y angular, velocidades, *wrench* virtual, esfuerzos aplicados y saturación. El esfuerzo articular y el *wrench* virtual se limitan.
+- **Validación headless en Gazebo Harmonic:** se aplicaron pulsos de +5 N en Y y +0,3 N·m en Z, de 0,8 s, con impedancia baja/alta. Los parámetros angulares fueron $K_R=2/8$ N·m/rad y $D_R=0,25/0,5$ N·m·s/rad (baja/alta); se limitó el momento virtual a 2 N·m. La tabla muestra el pico del error angular durante el par y los errores residuales promediados entre 1,4 y 1,9 s después de soltarlo.
+
+| Robot | Pico angular baja/alta | Error angular residual baja/alta | Error XYZ residual baja/alta | Saturación articular |
+|---|---:|---:|---:|---:|
+| SCARA RRP | 3,01° / 0,89° | 0,15° / <0,01° | 0,88 / 0,02 mm | No |
+| UR5e | 7,68° / 2,14° | 0,16° / <0,01° | 0,27 / <0,01 mm | No |
+| Kinova Gen3 | 6,69° / 2,07° | 0,65° / 0,01° | 1,11 / 0,01 mm | No |
+
+El *wrench* de prueba es una perturbación conocida, no una lectura de sensor. `Ctrl` + clic derecho usa el plugin `MouseDrag` y no ofrece magnitud calibrada. El Gen3 puede alcanzar la pose con otra configuración articular; esta prueba evalúa la pose del efector, no el retorno exacto de cada joint.
+- **Generador de gráficas creado:** `plot_impedance_log` acepta varios CSV para superponer fuerza/par externos, error lineal/angular y esfuerzos. Se comprobó la generación de las gráficas de respuesta y esfuerzo con registros de Gazebo.
+- **TODO — Vídeos, uno por robot:** grabar una prueba en Gazebo para SCARA RRP, UR5e y Kinova Gen3; mostrar la perturbación, el movimiento del efector y la gráfica sincronizada de fuerza aplicada, desviación y esfuerzo, contrastando las dos configuraciones de impedancia. El usuario realizará las grabaciones.
 
 ## <a id="a11"></a>11. Control de fuerza
 
