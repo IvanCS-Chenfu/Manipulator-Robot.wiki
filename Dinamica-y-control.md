@@ -18,7 +18,7 @@
 
 - [8. Control de seguimiento de trayectorias](#a8)
 
-  - [8.1. Referencia, estado y error](#s8-1)
+  - [8.1. Generación y seguimiento articular por torque](#s8-1)
 
   - [8.2. Seguimiento articular y cartesiano](#s8-2)
 
@@ -52,13 +52,23 @@ $$
 
 Aquí $\tau$ es el vector de pares y fuerzas generalizados en las articulaciones; $M(q)$ es la matriz de masa; $c(q,\dot q)$ es el vector de términos de velocidad, que agrupa efectos centrífugos y de Coriolis; y $g(q)$ es el vector gravitatorio. En la convención elegida, $g(q)$ es el par que compensa la gravedad cuando $\dot q=0$ y $\ddot q=0$.
 
-El apartado compara modelos de cuerpo rígido con gravedad fija. Los cálculos principales no incluyen fricción ni fuerzas externas; ambas pueden aparecer en modelos más completos, pero no se incorporan a los CSV de esta unidad. El término $c$ se comparará como vector. Aunque a veces se escribe $c=C(q,\dot q)\dot q$, la matriz $C$ no es única si no se fija una convención, así que comparar sus entradas sin definirla no sería una comparación justa.
+El apartado compara modelos de cuerpo rígido con gravedad fija y añade el amortiguamiento viscoso articular como esfuerzo disipativo:
+
+$$
+M(q)\ddot q+c(q,\dot q)+g(q)+\tau_d(\dot q)=\tau,\qquad
+\tau_d(\dot q)=B\dot q.
+$$
+
+$B$ es la matriz diagonal de coeficientes de amortiguamiento de las articulaciones: $B=\operatorname{diag}(b_1,\ldots,b_n)$. El vector $\tau_d=B\dot q$ da el esfuerzo que se debe vencer al moverse; con esta convención aparece sumando en el esfuerzo requerido y se opone a la velocidad. Los coeficientes pueden ser distintos por joint y sus unidades dependen del tipo: N·m·s/rad para una articulación rotativa y N·s/m para una prismática. $B$ es positiva semidefinida en este modelo y la potencia disipada cumple $\dot q^TB\dot q\geq0$.
+
+En reposo, $\dot q=0$ y el amortiguamiento viscoso vale cero; por eso no cambia el esfuerzo gravitatorio $g(q)$. Durante el movimiento reduce la velocidad. Si un joint no declara coeficiente, el lector del Trabajo Final usa cero. La especificación de SDFormat define este parámetro como amortiguamiento viscoso dependiente de la velocidad y establece cero como valor por defecto. Los CSV de este apartado muestran el modelo rígido $M,c,g$; el Trabajo Final leerá $B$ del URDF y devolverá también $\tau_d$ y el par total.
 
 #### Qué representa cada término
 
 - $M(q)\ddot q$: parte del par asociada a la aceleración articular; depende de la postura y de la distribución de masa.
 - $c(q,\dot q)$: contribución que aparece por las velocidades y el acoplamiento entre enlaces.
 - $g(q)$: esfuerzo requerido para compensar el peso en esa postura.
+- $B\dot q$: esfuerzo disipativo del amortiguamiento articular; es nulo en reposo.
 - $\tau$: esfuerzo generalizado que corresponde a ese estado y movimiento en el modelo.
 
 La ecuación se puede evaluar en ambos sentidos. En dinámica inversa se conocen $q$, $\dot q$ y $\ddot q$ y se calcula $\tau$. En dinámica directa se conocen $q$, $\dot q$ y $\tau$ y se despeja $\ddot q$.
@@ -88,6 +98,8 @@ Los ejemplos usarán los parámetros inerciales de los modelos actuales de simul
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
 | Calcular dinámica solo con geometría cinemática | Comprueba masas, centros de masa, inercias y gravedad antes de ejecutar el cálculo. |
+| Confundir amortiguamiento viscoso con un par fijo | Calcula $B\dot q$: depende de la velocidad y se anula en reposo. |
+| Usar un coeficiente de amortiguamiento sin sus unidades | Distingue N·m·s/rad en una junta rotativa de N·s/m en una prismática. |
 | Confundir un par de gravedad con un par de movimiento | A velocidad/aceleración cero puede existir esfuerzo de sostén distinto de cero. |
 | Comparar una matriz $C$ sin fijar cómo se construyó | Compara el vector $c$ o declara la definición de $C$ y úsala en ambos métodos. |
 | Afirmar fidelidad física porque Gazebo acepta el modelo | Separa validación matemática, estabilidad numérica y validez de parámetros reales. |
@@ -110,6 +122,7 @@ El modelo dinámico relaciona pares, movimiento y gravedad. Sus resultados solo 
 |---|---|
 | [Modern Robotics, 8.1: formulación de Lagrange](https://modernrobotics.northwestern.edu/nu-gm-book-resource/chapter-8-1-lagrangian-formulation-of-dynamics-part-1-of-2/) | Derivación energética, estructura de la ecuación y diferencia entre dinámica directa e inversa. |
 | [Modern Robotics, 8.5: dinámica directa de cadenas abiertas](https://modernrobotics.northwestern.edu/nu-gm-book-resource/8-5-forward-dynamics-of-open-chains/) | Uso de la dinámica inversa para construir $M$, aislar términos y resolver aceleraciones. |
+| [Especificación de joints de SDFormat](https://sdformat.org/spec/1.7/joint/) | Define el amortiguamiento viscoso articular dependiente de la velocidad y su valor por defecto. |
 
 #### Diagrama de los dos recorridos
 
@@ -125,9 +138,9 @@ $$
 M(q)\ddot q+c(q,\dot q)+g(q)=\tau.
 $$
 
-El resultado de la wiki permanece **simbólico**: cada elemento se expresa en función de las coordenadas articulares y sus velocidades/aceleraciones. Las tablas insertan un SVG por celda, como en MCD y Jacobiano. La matriz $M$ es simétrica, así que las dos celdas que representan $M_{ij}=M_{ji}$ comparten el mismo SVG. Las expresiones extensas se pueden desplegar desde la celda para mantener legibles las tablas. Para mantener manejables las expresiones más extensas del Gen3, algunos SVG definen subexpresiones auxiliares en el propio recurso; cada definición incluye sus senos y cosenos explícitos y no depende de valores articulares. Los CSV contienen las mismas expresiones como fórmulas de hoja de cálculo y una tabla editable de entradas; al cambiar $q$, $\dot q$, $\ddot q$ o gravedad, se recalculan las salidas y las diferencias entre formulaciones. Las cifras iniciales del CSV son una configuración de evaluación, no matrices numéricas de la explicación teórica.
+El resultado rígido de la wiki permanece **simbólico**: cada elemento se expresa en función de las coordenadas articulares y sus velocidades/aceleraciones. Las tablas insertan un SVG por celda, como en MCD y Jacobiano. La matriz $M$ es simétrica, así que las dos celdas que representan $M_{ij}=M_{ji}$ comparten el mismo SVG. Las expresiones extensas se pueden desplegar desde la celda para mantener legibles las tablas. Para mantener manejables las expresiones más extensas del Gen3, algunos SVG definen subexpresiones auxiliares en el propio recurso; cada definición incluye sus senos y cosenos explícitos y no depende de valores articulares. Los CSV contienen las mismas expresiones rígidas como fórmulas de hoja de cálculo y una tabla editable de entradas; al cambiar $q$, $\dot q$, $\ddot q$ o gravedad, se recalculan las salidas y las diferencias entre formulaciones. El modelo completo añade por separado el término viscoso $B\dot q$, cuyos coeficientes el Trabajo Final obtiene del URDF. Las cifras iniciales del CSV son una configuración de evaluación, no matrices numéricas de la explicación teórica.
 
-Se usan el SCARA RRP, UR5e y Kinova Gen3 del proyecto, con sus parámetros rígidos actuales. En SCARA las masas e inercias simplificadas son **estimaciones geométricas**. La gravedad es una entrada editable del CSV y se expresa en el marco base del modelo. No se incluyen fricción, fuerzas externas, Pinocchio ni control. En SCARA, $q_3$ es prismática y se expresa en metros; $q_1,q_2$ son ángulos en radianes.
+Se usan el SCARA RRP, UR5e y Kinova Gen3 del proyecto, con sus parámetros rígidos actuales. En SCARA las masas e inercias simplificadas son **estimaciones geométricas**. La gravedad es una entrada editable del CSV y se expresa en el marco base del modelo. Se explica el amortiguamiento viscoso articular, pero los CSV mantienen la comparación de dinámica rígida; el vector $B\dot q$ se calcula en el servicio del Trabajo Final a partir de los coeficientes del URDF. No se incluyen wrench externo, Pinocchio ni control. En SCARA, $q_3$ es prismática y se expresa en metros; $q_1,q_2$ son ángulos en radianes.
 
 #### Método de Euler–Lagrange
 
@@ -144,10 +157,11 @@ g(q)=\frac{\partial U}{\partial q},\qquad
 c_r(q,\dot q)=\sum_{i=1}^{n}\sum_{j=1}^{n}\frac12\left(\frac{\partial M_{ri}}{\partial q_j}+\frac{\partial M_{rj}}{\partial q_i}-\frac{\partial M_{ij}}{\partial q_r}\right)\dot q_i\dot q_j,
 $$
 $$
-\tau=M(q)\ddot q+c(q,\dot q)+g(q).
+\tau_{rb}=M(q)\ddot q+c(q,\dot q)+g(q),\qquad
+\tau=\tau_{rb}+B\dot q.
 $$
 
-Primero se suma la contribución traslacional y rotacional de cada cuerpo para obtener $M$; después $U$ y su gradiente proporcionan $g$; las derivadas de $M$ forman el vector de Christoffel $c$; finalmente se combinan con $\ddot q$ para obtener $\tau$. No se presenta una matriz $C$ porque no es única: se comparará el vector $c=C\dot q$.
+Primero se suma la contribución traslacional y rotacional de cada cuerpo para obtener $M$; después $U$ y su gradiente proporcionan $g$; las derivadas de $M$ forman el vector de Christoffel $c$; al combinarlos con $\ddot q$ se obtiene el esfuerzo rígido $\tau_{rb}$. El esfuerzo total añade el amortiguamiento viscoso $B\dot q$, con $B$ leído del URDF en el Trabajo Final. No se presenta una matriz $C$ porque no es única: se comparará el vector $c=C\dot q$.
 
 ##### SCARA RRP — desarrollo y resultado simbólico
 
@@ -478,7 +492,7 @@ Para aislar las operaciones de cada algoritmo se usa un ejemplo didáctico de un
 | RNEA | Pasada directa: $\omega=\dot q=0.80\,\mathrm{rad/s}$ y $\alpha=\ddot q=1.20\,\mathrm{rad/s^2}$. Pasada inversa: sumar el momento inercial y el gravitatorio, $\tau=I_O\alpha+mgr\sin q=0.23(1.20)+2(9.81)(0.30)\sin(30^\circ)$. | $\tau=0.276+2.943=3.219\,\mathrm{N\,m}$. |
 | ABA | Con el par anterior, separar el sesgo gravitatorio y propagar la aceleración: $\ddot q=(\tau-mgr\sin q)/I_O=(3.219-2.943)/0.23$. | $\ddot q=1.20\,\mathrm{rad/s^2}$, recuperando la aceleración usada por RNEA. |
 
-La tabla contiene solo escalares de este ejemplo reducido, no matrices ni vectores numéricos de los tres brazos. Para SCARA RRP, UR5e y Kinova Gen3, las salidas siguen expresadas simbólicamente en las tablas SVG; los CSV son los recursos para evaluarlas con sus entradas editables. En una cadena de varias articulaciones, CRBA propaga inercias compuestas y ABA reduce recursivamente inercias y fuerzas articuladas; el cálculo de una articulación sirve para ver la aritmética elemental, no para sustituir esas recursiones.
+La tabla contiene solo escalares de este ejemplo reducido, no matrices ni vectores numéricos de los tres brazos. Para SCARA RRP, UR5e y Kinova Gen3, las salidas rígidas siguen expresadas simbólicamente en las tablas SVG; los CSV son los recursos para evaluarlas con sus entradas editables. En una cadena de varias articulaciones, CRBA propaga inercias compuestas y ABA reduce recursivamente inercias y fuerzas articuladas; el cálculo de una articulación sirve para ver la aritmética elemental, no para sustituir esas recursiones. El amortiguamiento se añade por separado como $B\dot q$: el [Trabajo Final](Interaccion-y-validacion#tf-dinamica) lo lee del URDF, construye $B$ en el orden de la cadena y calcula el vector para las velocidades recibidas.
 
 Este apartado compara las salidas de Euler–Lagrange y Newton–Euler. RNEA, CRBA y ABA se caracterizan por sus entradas, pasos y magnitudes de salida; no se usa Pinocchio ni se implementa un controlador.
 
@@ -486,7 +500,7 @@ Este apartado compara las salidas de Euler–Lagrange y Newton–Euler. RNEA, CR
 
 Los métodos describen la misma dinámica mediante operaciones distintas: derivadas de energías frente a balances locales recursivos. Las matrices $M$ son simétricas, y cada entrada y componente de $M,c,g,\tau$ tiene la misma forma al desarrollar seno y coseno. Los CSV mantienen bloques de salida separados para cada método y calculan las diferencias elemento a elemento. Con las entradas iniciales, estas diferencias son residuos de evaluación; si se modifica la tabla, se vuelven a calcular.
 
-La comparación se hace sobre $M$, $c$, $g$ y $\tau$, no solo sobre pares finales. En $M$ se revisan simetría y discrepancias entrada a entrada; para los vectores, se resta cada componente. Una diferencia puede revelar marcos, signo gravitatorio, unidad, parámetros inerciales o error de evaluación inconsistentes. La igualdad matemática no convierte las inercias estimadas del SCARA en medidas físicas.
+La comparación de formulaciones rígidas se hace sobre $M$, $c$, $g$ y $\tau$, no solo sobre pares finales. En $M$ se revisan simetría y discrepancias entrada a entrada; para los vectores, se resta cada componente. Una diferencia puede revelar marcos, signo gravitatorio, unidad, parámetros inerciales o error de evaluación inconsistentes. La igualdad matemática no convierte las inercias estimadas del SCARA en medidas físicas. El amortiguamiento no forma parte de la derivación rígida comparada por Euler–Lagrange y Newton–Euler en los CSV; el servicio genérico obtiene sus coeficientes del URDF.
 
 #### CSV simbólicos y evaluación editable
 
@@ -528,66 +542,96 @@ Euler–Lagrange obtiene $M,c,g$ a partir de energías y derivadas; Newton–Eul
 
 ## <a id="a7"></a>7. Compensación por gravedad
 
-**Pregunta que responde:** ¿qué par debe aplicarse para evitar que el peso del brazo cambie una postura cuando el robot está quieto?
+**Pregunta que responde:** ¿cómo cambian los esfuerzos gravitatorios que necesita un manipulador al cambiar de postura, y cómo se pueden aplicar para sostenerlo frente a su propio peso?
 
 ### 🧠 Mapa del apartado
 
 ```mermaid
 flowchart LR
-    A["7.1 Pares gravitatorios"] --> B["Aplicación y límites"]
-    click A "#s7-1" "Ir a pares de gravedad"
-    click B "#s7-1" "Ir a aplicación y límites"
+    A["Ecuación dinámica"] --> B["g(q): esfuerzo gravitatorio"]
+    B --> C["Aplicar en cada joint"]
+    C --> D["Cambiar postura con fuerza externa"]
+    D --> B
+    E["Modelo y simulación"] --> F["Error y deriva residual"]
+    F -."limita la interpretación".-> B
+    click A "#a6" "Ir al modelo dinámico"
+    click B "#s7-1" "Ir al cálculo de g(q)"
+    click C "#s7-1" "Ir a la aplicación en Gazebo"
+    click D "#s7-1" "Ir a la demostración con MouseDrag"
+    click F "#s7-1" "Ir a límites y discrepancias"
 ```
 
 ### <a id="s7-1"></a>7.1. Pares para sostener una postura
 
-Bajo la convención de la ecuación dinámica anterior, si el robot está en reposo y no hay aceleración ni fuerza externa, el par requerido para equilibrar la gravedad es
+La ecuación dinámica del [modelo del apartado 6](#a6) separa el esfuerzo gravitatorio $g(q)$ de los términos de inercia y velocidad. En reposo, sin aceleración y sin fuerzas externas, el esfuerzo articular que compensa el peso es
 
 $$
-\tau_g = g(q).
+\tau_{cmd}(q)=g(q)=\mathrm{RNEA}(q,0,0,g).
 $$
 
-El signo depende de cómo se defina $g(q)$ y del sentido del par del actuador. Una comprobación física simple es verificar que el comando de compensación se opone al par gravitatorio que cae sobre el brazo.
+Esta convención sigue la ecuación completa $\tau=M(q)\ddot q+c(q,\dot q)+g(q)+B\dot q$ del apartado 6. En reposo, $\dot q=0$, por lo que el término de amortiguamiento también es cero y el comando requerido se reduce a $g(q)$. El signo del esfuerzo depende de cómo se defina la dinámica inversa y de cómo la interfaz represente el eje positivo de cada joint; se comprueba que el comando tienda a sostener el brazo y no a acelerar su caída.
 
-#### Dependencia de postura y modelo
+#### El vector cambia con la configuración
 
-La contribución de gravedad cambia con la configuración: al mover un enlace, cambia el brazo de palanca de su peso respecto a cada articulación. Un brazo puede requerir poco par en una postura y mucho en otra.
+Cada componente de $g(q)$ es el esfuerzo que aporta la gravedad alrededor de una articulación para la postura actual. Al mover un enlace cambian los brazos de palanca de sus masas; por ello el nodo vuelve a evaluar el vector con cada mensaje de estado articular. En un manipulador con juntas rotativas los componentes se expresan en N·m; una junta prismática requiere fuerza en N.
 
-La compensación no es un controlador completo de trayectoria. Puede reducir el error de sostén, pero no corrige por sí sola fricción, retardo, errores de masa, saturación o fuerzas externas. Una estructura habitual añade realimentación de posición/velocidad al término de gravedad, con fundamentos de control enlazados a [Controladores](https://github.com/IvanCS-Chenfu/Controladores/wiki).
+Una fuerza externa aplicada con `MouseDrag` puede cambiar la postura: el brazo se desplaza y el nodo calcula nuevos esfuerzos para la nueva configuración. $g(q)$ solo compensa el peso propio. No cancela la fuerza externa ni devuelve el brazo a su postura anterior; tampoco sigue una trayectoria. Al soltar el link, el amortiguamiento viscoso disipa la velocidad y el brazo queda prácticamente en reposo cerca de la postura alcanzada. Así se observa el comportamiento buscado: el cálculo se adapta a la postura alcanzada, sin imponer un objetivo de posición.
+
+#### Demostración en Gazebo
+
+El recurso práctico del [workspace del Trabajo Final en Gazebo](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/repo/Ejercicios/13-Trabajo_Final/Gazebo) conecta tres componentes: el lector dinámico del URDF calcula $g(q)$; el puente comunica el vector con Gazebo; y el plugin aplica cada componente al joint correspondiente. El mismo URDF contiene los coeficientes de amortiguamiento que Gazebo aplica pasivamente. La escena de gravedad limita la simulación a factor de tiempo real 1.0, con pasos de 1 ms, para mantener el reloj de física acompasado con el lazo ROS; Gazebo define el factor como la razón entre tiempo simulado y tiempo real. La escena comienza desde una postura configurada para cada robot y omite la mesa para que el contacto no se confunda con la compensación. La GUI usa el plugin `MouseDrag` para ejercer fuerzas sobre un link.
+
+Con compensación habilitada, se arrastra suavemente el brazo a varias posturas y se observan simultáneamente $q$ y $g(q)$. Los componentes cambian con la postura. Para la comparación sin compensación se desactiva el parámetro `enabled` y se observa la mayor caída bajo las mismas condiciones iniciales; una comparación repetible requiere reiniciar entre ejecuciones con la misma configuración inicial. El CSV registra tiempo, $q$, $\dot q$, $g(q)$, $B\dot q$, estado habilitado y comando enviado; un script genera las curvas por articulación.
+
+La prueba gráfica con el UR5e y amortiguamiento en el URDF muestra que el brazo aguanta bien en la mayoría de las posturas observadas, aunque la compensación no es perfecta. Al moverlo, $q$ cambia y el nodo vuelve a calcular $g(q)$; el amortiguamiento pasivo reduce la velocidad al soltarlo. Esta comprobación es cualitativa: el apartado demuestra el sostén aproximado y la dependencia con la postura, pero no certifica por sí solo la exactitud completa del modelo dinámico.
+
+La comprobación numérica independiente confirma que, en las configuraciones iniciales de SCARA RRP, UR5e y Gen3, el vector obtenido con RNEA coincide con la derivada numérica de la energía potencial del URDF (error máximo inferior a $10^{-8}$ en las unidades de esfuerzo correspondientes). Los coeficientes de damping se eligieron para la demostración y no representan una identificación de los robots reales. El YAML configura para SCARA una conversión de signo en la junta prismática, y el launch precarga el esfuerzo de la postura inicial antes del primer paso físico. La calidad del modelo se volverá a evaluar con más información en el [seguimiento de trayectorias](#a8); si allí aparecen errores sistemáticos atribuibles a la dinámica, se retomará este apartado y el modelo del apartado 6.
+
+#### Alcance: compensación frente a control
+
+La compensación es un término *feedforward* que usa el modelo para contrarrestar el peso previsto. No corrige por sí sola errores de masa o centro de masa, amortiguamiento mal identificado, retardos, saturaciones ni perturbaciones externas. El damping simulado solo disipa velocidad; no estima ni cancela una fuerza externa persistente. Un controlador de posición o impedancia puede añadir realimentación, pero queda fuera de esta demostración y se trata en los [apartados de control](Interaccion-y-validacion#a10). El par requerido cuando existe una fuerza externa depende también de su esfuerzo generalizado; el vector $g(q)$ no lo cancela.
 
 #### ⚠️ Errores frecuentes
 
 | Error frecuente | Cómo reconocerlo o corregirlo |
 |---|---|
-| Aplicar el signo de $g(q)$ sin comprobar convención | Prueba a velocidad cero y observa si el esfuerzo calculado se opone al peso. |
-| Llamar “control por gravedad” a una compensación completa | Distingue el término feedforward de realimentación y estabilidad. |
-| Esperar compensación exacta con inertias incorrectas | Mide el error de sostén y documenta incertidumbre de masa/centro de masa. |
-| Usar compensación con interfaz que no admite pares | Comprueba qué variable de mando puede recibir la plataforma, sin asumirla. |
+| Usar un orden articular distinto al del vector | Comprueba que la lista ordenada de joints del YAML coincide con la cadena del URDF y el plugin de Gazebo. |
+| Interpretar el cambio de postura como retorno a una referencia | La fuerza externa mueve el brazo; $g(q)$ se recalcula en la nueva postura y no ordena volver. |
+| Esperar que $g(q)$ anule una fuerza externa | La compensación solo modela la gravedad propia; la fuerza aplicada puede seguir desplazando el robot. |
+| Confundir amortiguamiento con retorno a la postura inicial | El damping reduce la velocidad; el brazo queda en la postura alcanzada, sin seguir una referencia. |
+| Confundir persistencia del movimiento con caída por gravedad | Comprueba si el brazo permanece quieto antes de aplicar la fuerza y compara la aceleración con compensación activada/desactivada. |
+| Comparar ejecuciones con posturas iniciales distintas | Reinicia la escena con el mismo YAML y cambia solo `enabled`. |
 
 #### 💡 Resumen
 
-La compensación calcula el término de gravedad para una postura. Reduce el esfuerzo de sostén en el modelo, pero depende de parámetros físicos y no reemplaza a un controlador realimentado.
+El vector $g(q)$ calcula los esfuerzos para compensar la gravedad en la configuración actual. En la prueba gráfica del UR5e, el brazo sostuvo la mayoría de las posturas observadas, con desviaciones residuales; el amortiguamiento articular redujo la velocidad al soltarlo. El cálculo cambia con la postura y no ordena regresar. El control de trayectorias servirá para evaluar después la calidad global del modelo dinámico.
 
 #### 🔗 Contenido relacionado
 
 | Contenido | Relación con este subapartado |
 |---|---|
-| [Modelo dinámico](#a6) | Define el término $g(q)$ y sus supuestos. |
-| [Control de impedancia](Interaccion-y-validacion#a10) | La compensación puede facilitar una respuesta de interacción deseada. |
+| [Modelo dinámico](#a6) | Define $g(q)$ como término de la dinámica inversa. |
+| [Interacción y control de impedancia](Interaccion-y-validacion#a10) | La realimentación puede tratar errores y perturbaciones que la compensación no rechaza. |
 | [Controladores](https://github.com/IvanCS-Chenfu/Controladores/wiki) | Contiene fundamentos generales de realimentación. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
-| [Modern Robotics, cap. 8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Gravedad dentro de la ecuación dinámica de cadenas abiertas. |
-| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | RNEA puede calcular efectos gravitatorios con entradas apropiadas. |
+| [Modern Robotics, cap. 8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Ecuación dinámica de cadenas abiertas y término gravitatorio. |
+| [Modern Robotics, control con par/fuerza, parte 3](https://modernrobotics.northwestern.edu/nu-gm-book-resource/11-4-motion-control-with-torque-or-force-inputs-part-3-of-3/) | La compensación gravitatoria aparece como término del modelo dentro de un controlador de movimiento. |
+| [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | RNEA calcula esfuerzos dinámicos y efectos gravitatorios con entradas apropiadas. |
+| [Gazebo Sim: Joint API](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1Joint.html) | La interfaz de joint permite aplicar el esfuerzo calculado durante la simulación. |
+| [Especificación de joints de SDFormat](https://sdformat.org/spec/1.7/joint/) | El damping articular representa amortiguamiento viscoso dependiente de la velocidad en la simulación. |
+| [Gazebo Harmonic: mundos SDF](https://gazebosim.org/docs/harmonic/sdf_worlds/) | Define el paso de física y el factor de tiempo real usados para acompasar la simulación. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos
 
-- **TODO — Código, paquete de compensación:** calcular $g(q)$, aplicar compensación en el backend de simulación disponible y registrar la postura.
-- **TODO — Gráfica:** representar pares gravitatorios de cada articulación a lo largo de varias posturas.
-- **TODO — Vídeo:** comparar sostén con y sin compensación, mostrando tanto movimiento como el vector de pares calculado.
+- **Paquete ROS 2 implementado localmente:** `manipulator_gravity` calcula $g(q)$ desde el modelo URDF para SCARA RRP, UR5e o Kinova Gen3 usando el estado publicado por Gazebo. `manipulator_gz_gravity` puentea y aplica el vector a los joints en su orden configurado; si no llegan comandos recientes, el plugin deja de mantener el último esfuerzo. El parámetro `enabled` permite activarlo/desactivarlo. El damping está definido en los URDF de simulación y Gazebo lo aplica de forma pasiva; el controlador solo envía $g(q)$. La escena inicia cada brazo en una configuración configurada, sin mesa, para aislar la compensación.
+- **Validación dinámica:** $g(q)$ se contrastó con la derivada numérica de la energía potencial en los tres modelos. El usuario comprobó gráficamente el UR5e: sostiene la mayoría de las posturas probadas, aunque con desviaciones; el resultado es una validación cualitativa, no una certificación de la exactitud dinámica completa.
+- **Interacción con Gazebo:** con el UR5e, el arrastre con `MouseDrag` cambia la postura y el vector $g(q)$; el amortiguamiento reduce la velocidad al soltarlo. El controlador aplica solo compensación gravitatoria, sin una referencia de posición.
+- **Registro y gráfica implementados:** el CSV registra $q$, $\dot q$, $g(q)$, $B\dot q$ y el esfuerzo de gravedad enviado por articulación; `plot_gravity_log` dibuja configuración y esfuerzos frente al tiempo.
+- **Vídeo pendiente:** mostrar primero el brazo en reposo con compensación, aplicar una fuerza breve con `MouseDrag` y soltarlo. Observar cómo $q$ y $g(q)$ cambian durante el desplazamiento y cómo $B\dot q$ disipa velocidad, sin retornar a la postura original. Comparar con `enabled` desactivado desde la misma postura inicial.
 
 ## <a id="a8"></a>8. Control de seguimiento de trayectorias
 

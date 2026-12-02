@@ -4,7 +4,7 @@
 
 Esta wiki desarrolla la teoría propia de robots manipuladores y la conecta con un workspace práctico en ROS 2 y simulaciones en Gazebo/RViz2. No es un curso de programación, ROS 2, Gazebo ni métodos matemáticos generales: cuando haga falta uno de esos temas, enlaza a las wikis relacionadas.
 
-La primera versión teórica está aceptada y los recursos se desarrollan de forma incremental. El MCD y el Jacobiano del Trabajo Final se han probado con los tres robots. El apartado 3-MCI ya cuenta con sus métodos específicos, pseudoinversa y DLS comparados en Gazebo, capturas estáticas y CSV de fórmulas editables para métodos directos, iterativos y el desacoplo del Gen3; este último incluye además una traza numérica completa. El nodo usa ecuaciones DH1 fijadas y el MCI derivado automáticamente desde URDF se reserva al Trabajo Final posterior.
+La primera versión teórica está aceptada y los recursos se desarrollan de forma incremental. El MCD y el Jacobiano del Trabajo Final se han probado con los tres robots. El apartado 3-MCI cuenta con sus métodos específicos, pseudoinversa y DLS comparados en Gazebo, capturas estáticas y CSV de fórmulas editables para métodos directos, iterativos y el desacoplo del Gen3. El Trabajo Final añade un nodo DLS que deriva el MCI directamente de la cadena URDF, parte de la configuración actual y verifica si Gazebo alcanzó la pose completa o conserva la mejor aproximación.
 
 ## 🎯 Qué aprenderás
 
@@ -86,17 +86,16 @@ flowchart LR
 
 ## 🧪 Prácticas y Trabajo Final
 
-Se prevé un paquete práctico por apartado, con nodos que permitan observar los cálculos matemáticos sobre los modelos de referencia. El Trabajo Final ya lee la cinemática del URDF, calcula MCD DH1/DH2 y publica el Jacobiano geométrico. Más adelante incorporará el MCI derivado desde el URDF o desde modelos cinemáticos calculados previamente. Mientras tanto, el apartado 3-MCI contiene un nodo ROS 2 que usa las soluciones ya implementadas para los tres robots. Las capacidades de dinámica, control y contraste con Pinocchio se completarán progresivamente.
+Los recursos prácticos se incorporan por apartado, una vez acordado su diseño. Ya hay herramientas para el MCI, cálculos que leen el URDF, dinámica y gravedad, seguimiento de trayectorias y control de impedancia y fuerza; cada hoja especifica qué cubre cada implementación y cómo se validó. El Trabajo Final calcula MCD DH1/DH2, publica el Jacobiano geométrico y resuelve MCI iterativo DLS desde el URDF. El apartado 3-MCI conserva además métodos analíticos y numéricos propios para los tres brazos.
 
 > [!NOTE]
-> **Estado:** el flujo de MCD y el Jacobiano geométrico del Trabajo Final se han ejecutado con SCARA RRP, UR5e y Kinova Gen3. La primera versión teórica está aceptada; el workspace del apartado MCI compiló en ROS 2 Jazzy/Gazebo Harmonic y sus nueve combinaciones robot/método confirmaron la pose desde `/joint_states`. Las calculadoras iterativas de pseudoinversa y DLS están disponibles para los tres robots, junto con una calculadora editable y una traza de referencia para el desacoplo Gen3. La captura analítica del UR5e muestra la rama de codo arriba sin tocar la mesa. La dinámica y la comparación con Pinocchio siguen pendientes.
+> **Estado del Trabajo Final:** el MCD, el Jacobiano geométrico y el MCI DLS derivados del URDF se ejecutaron con SCARA RRP, UR5e y Kinova Gen3. UR5e y Gen3 alcanzaron y verificaron sus poses completas desde `/joint_states`; SCARA conservó la mejor postura ante una orientación con roll no realizable e informó el residuo. La comparación con Pinocchio sigue pendiente; los detalles y límites de cada controlador aparecen en sus subapartados.
 
 ## 🛠️ Recursos pendientes
 
-- **TODO — Paquetes y códigos:** crear los paquetes de cada apartado y nodos didácticos que muestren cálculos, errores y salidas; cada recurso queda descrito en su subapartado.
-- **TODO — Diagramas e imágenes:** preparar ilustraciones propias de marcos, Jacobianos, colisiones, contacto y controles cuando ayuden a observar una relación matemática.
-- **TODO — Vídeos de simulación restantes:** están listos los tres vídeos del MCD del Trabajo Final; el usuario grabará las demostraciones de los demás apartados cuando se desarrollen.
-- **TODO — Comandos articulares simulados:** el MCD ya se demuestra arrastrando links con el ratón en Gazebo. Una interfaz que mueva los joints mediante comandos queda fuera de este bloque y podrá integrarse en los apartados de control.
+- **TODO — Recursos prácticos de apartados pendientes:** completar los ejemplos y recursos concretos aún planificados para comprobación de MCD, error del Jacobiano numérico, espacio de trabajo, singularidades, redundancia, restricciones, colisiones, contacto y agarre, y contraste con Pinocchio. Cada recurso tiene su objetivo y alcance descritos junto al apartado correspondiente.
+- **TODO — Vídeos de demostración:** los vídeos que faltan están especificados en sus subapartados; el usuario realizará las grabaciones. Los tres vídeos del MCD del Trabajo Final ya están disponibles.
+- **Alcance futuro:** el MCD se puede observar arrastrando los links en Gazebo. Una interfaz para mover las articulaciones mediante comandos no forma parte de esa demostración básica.
 
 ## 🔗 Conexiones con otras wikis
 

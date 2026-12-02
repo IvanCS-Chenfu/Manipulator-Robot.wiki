@@ -28,6 +28,14 @@
 
 - [13. Trabajo Final — Modelo y control genéricos a partir de URDF](#trabajo-final)
 
+  - [Cálculo dinámico a partir del URDF](#tf-dinamica)
+
+  - [Compensación por gravedad en Gazebo](#tf-compensacion-gravedad)
+
+  - [Control cartesiano de trayectorias desde URDF](#tf-control-cartesiano-trayectorias)
+
+  - [Control cartesiano de impedancia desde URDF](#tf-control-cartesiano-impedancia)
+
 ## <a id="a9"></a>9. Contacto y agarre
 
 **Pregunta que responde:** ¿qué cambia cuando el manipulador toca un objeto y cómo se describe una sujeción? El contacto introduce fuerzas y restricciones que no aparecen en el movimiento libre.
@@ -268,9 +276,16 @@ El *wrench* de prueba es una perturbación conocida, no una lectura de sensor. `
 
 ```mermaid
 flowchart LR
-    A["11.1 Fuerza medida y error"] --> B["Control de fuerza e híbrido"]
+    A["11.1 Regulación de fuerza"] --> B["Etapa 1: punto de contacto"] --> C["Etapa 2: línea sobre la mesa"]
+    D["Bucle abierto: Jᵀ"] --> B
+    D --> C
+    E["Bucle cerrado: error + PI"] --> B
+    E --> C
     click A "#s11-1" "Ir a regulación de fuerza"
-    click B "#s11-1" "Ir a control por ejes"
+    click B "#s11-1-etapa-1" "Ir a la fuerza en un punto"
+    click C "#s11-1-etapa-2" "Ir a la línea con fuerza normal"
+    click D "#s11-1-abierto" "Ir al bucle abierto"
+    click E "#s11-1-cerrado" "Ir al bucle cerrado"
 ```
 
 ### 📚 Fuentes del apartado
@@ -280,20 +295,59 @@ flowchart LR
 | [Raibert y Craig, “Hybrid Position/Force Control of Manipulators”](https://doi.org/10.1115/1.3139652) | Coordinación de restricciones de posición y fuerza en coordenadas de tarea |
 | [Khatib, “A Unified Approach for Motion and Force Control…”](https://doi.org/10.1109/JRA.1987.1087068) | Formulación operacional para tareas de movimiento y fuerzas activas |
 | [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Control de fuerza e híbrido en manipuladores |
+| [Gazebo Harmonic: sistema ForceTorque](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1ForceTorque.html) | Sensor fuerza/par simulado en una unión, actualización y publicación de wrench |
 
 ### <a id="s11-1"></a>11.1. Regulación de fuerza durante el contacto
 
-Un controlador de fuerza compara una consigna $F_d$ con una fuerza medida o estimada $F$. El error $e_F=F_d-F$ se usa para ajustar el esfuerzo o movimiento del efector. La dirección de fuerza, marco, sensor y signo deben estar definidos.
+Un controlador de fuerza compara una consigna $F_d$ con una fuerza de contacto medida o estimada $F_m$. El error $e_F=F_d-F_m$ solo tiene sentido después de declarar el eje, el punto de aplicación, el marco y el signo. En esta práctica el efector presiona una mesa horizontal en el marco `world`: la normal saliente de la mesa es $+Z$ y la fuerza compresiva que ejerce el robot es hacia $-Z$.
 
-#### Fuerza directa y esquemas híbridos
+#### <a id="s11-1-estatica"></a>Proyectar la fuerza mediante el Jacobiano traspuesto
 
-El control de fuerza puede operar en un espacio de tarea, usar realimentación de sensor o inferir esfuerzos desde otras señales. En un contacto restringido, quizá se quiera controlar posición en unas direcciones y fuerza en otras. Un esquema híbrido utiliza matrices de selección para asignar cada eje a una tarea de posición o de fuerza; esa selección solo tiene sentido en un marco de contacto definido.
+El Jacobiano geométrico del punto de contacto relaciona las velocidades articulares y la velocidad lineal de ese punto. Por dualidad de potencia, un wrench compatible con ese Jacobiano se transforma a esfuerzo articular mediante su traspuesta:
 
-El control de impedancia busca una relación dinámica entre movimiento y fuerza; el control de fuerza busca regular una magnitud de fuerza. Pueden combinarse en arquitecturas más complejas, pero no deben mezclarse sus objetivos al explicar o medir una prueba.
+$$
+\tau_F=J_p(q)^T w.
+$$
 
-#### Sensores, límites y validez de una demo
+Para un punto desplazado $r$ desde el origen del efector, el Jacobiano lineal debe trasladarse: $J_p=J_v-[r]_\times J_\omega$. Omitir ese cambio puede aplicar una fuerza con el brazo de palanca equivocado. En esta práctica la tarea solo solicita fuerza lineal; el controlador añade la compensación de gravedad $g(q)$ y limita cada esfuerzo según el modelo articular.
 
-La regulación requiere una señal de fuerza adecuada y un modelo de contacto suficientemente estable. Si no hay sensor, una fuerza calculada por el simulador o un estimador debe etiquetarse como tal. La tasa de actualización, filtro, retardo y ruido alteran el lazo. Se debe fijar una consigna moderada, establecer límites y definir condición de parada.
+La ecuación no mide la fuerza resultante. En bucle abierto, el cálculo presupone que el modelo, la gravedad, el contacto y el actuador convierten el wrench solicitado en la interacción prevista. Un sensor sirve para observar si esa predicción se cumple; para corregirla, la señal medida debe entrar en el mando.
+
+#### <a id="s11-1-abierto"></a>Bucle abierto en el canal de fuerza
+
+La modalidad abierta aplica una consigna normal constante y la compensación gravitatoria:
+
+$$
+\tau_{abierto}=g(q)+J_p(q)^T(-F_d n),
+$$
+
+donde $n=+Z$ es la normal saliente de la mesa. El sensor simulado mide la reacción, se transforma al marco de tarea y se usa para calcular y registrar $e_F$, pero ese error no modifica $F_d$. Así se compara el efecto de la proyección por $J^T$ con la fuerza realmente producida por el contacto.
+
+#### <a id="s11-1-cerrado"></a>Bucle cerrado en el canal de fuerza
+
+La modalidad cerrada corrige la magnitud normal con un PI limitado:
+
+$$
+F_c=\operatorname{sat}_{[0,F_{max}]}\left(F_d+K_p e_F+K_i\int e_F\,dt\right),
+\qquad
+\tau_{cerrado}=g(q)+J_p(q)^T(-F_c n).
+$$
+
+La integración incluye anti-windup para no seguir acumulando error cuando el comando llega a sus límites. Una lectura inválida o caducada retira el wrench de tarea y conserva el sostén gravitatorio. Una fuerza medida positiva en esta wiki representa compresión; la señal cruda del sensor de Gazebo expresa la fuerza en el marco de su enlace y requiere transformarse y tararse sin contacto antes de compararla con $F_d$.
+
+#### <a id="s11-1-etapa-1"></a>Etapa 1: alcanzar un punto y mantener la fuerza
+
+La GUI recibe $(X,Y,Z)$, fuerza y estrategia. Primero el controlador sigue el punto a una altura de aproximación; después baja a velocidad limitada hasta detectar contacto y comienza la regulación normal. La fuerza no se ordena antes del contacto. En ambas estrategias, la aproximación y la búsqueda usan seguimiento cartesiano PD; el canal normal de fuerza se activa al detectar la reacción de la mesa.
+
+#### <a id="s11-1-etapa-2"></a>Etapa 2: recorrer una línea en la mesa
+
+Tras estabilizar el contacto, el usuario especifica un extremo $(X_2,Y_2)$ y una duración. El controlador interpola una línea recta en el plano XY, mantiene la posición tangencial con una ley PD y regula la fuerza normal por el canal abierto o cerrado elegido. El límite de velocidad de línea evita que la referencia pida un desplazamiento abrupto. La tarea combina movimiento en XY y fuerza en Z; la descripción de “abierto” o “cerrado” se refiere únicamente al canal de fuerza, porque el seguimiento tangencial sí realimenta posición en ambos modos.
+
+El control de impedancia busca una relación dinámica entre movimiento y wrench externo; el control de fuerza busca regular una magnitud de contacto. Una respuesta complaciente no garantiza por sí sola mantener $F_d$.
+
+#### Sensor, límites y validez de la demostración
+
+El sensor se instala como una unión instrumentada en serie con la herramienta dentro de Gazebo; no se supone que el robot físico tenga un sensor en su efector. En la modalidad abierta solo se usa como referencia de evaluación; en la cerrada cierra el lazo de fuerza. La tasa de muestreo, el retardo, la tara, la dirección del sensor y el contacto rígido influyen en las muestras. La simulación no demuestra estabilidad ni exactitud en hardware.
 
 #### ⚠️ Errores frecuentes
 
@@ -302,12 +356,15 @@ La regulación requiere una señal de fuerza adecuada y un modelo de contacto su
 | Intentar regular una fuerza antes de que exista contacto | Diseña una fase de aproximación y una lógica de detección. |
 | Confundir fuerza de consigna, medida y estimada | Nombra cada señal y su fuente. |
 | Controlar fuerza en el marco incorrecto | Alinea el eje de control con la normal/contacto y transforma datos. |
+| Suponer que $J^T$ mide la fuerza | $J^T$ transforma un wrench solicitado en esfuerzos; el error requiere una medición o estimación identificada. |
+| Llamar abierto al controlador tangencial | En este experimento solo el eje de fuerza está en bucle abierto; XY sigue realimentando la posición. |
+| Tarear el sensor mientras el efector toca la mesa | Captura el nivel sin contacto para separar peso propio y reacción de contacto. |
 | Ignorar límites de esfuerzo | Satura con criterio, registra saturaciones y detén ante fuerza excesiva. |
 | Afirmar que el controlador funciona sin medir su error | Registra referencia, medición, error y comportamiento temporal. |
 
 #### 💡 Resumen
 
-El control de fuerza regula una interacción medida o estimada. Requiere contacto, marco, señal y límites explícitos; en tareas mixtas puede coordinar fuerza y movimiento por ejes.
+El bucle abierto usa el modelo para proyectar $w_d$ con $J^T$ y no corrige discrepancias; el cerrado calcula $e_F$ desde el sensor y corrige la fuerza normal. En ambos, la tarea de línea conserva realimentación de posición en el plano tangencial. Una curva de fuerza sin marco, signo, fase y estado del contacto no basta para valorar el controlador.
 
 #### 🔗 Contenido relacionado
 
@@ -316,7 +373,8 @@ El control de fuerza regula una interacción medida o estimada. Requiere contact
 | [Contacto y wrench](#s9-1) | Define fuerzas, marco y transmisión al brazo. |
 | [Impedancia](#a10) | Contrasta regulación de fuerza con diseño de respuesta dinámica. |
 | [Dinámica](Dinamica-y-control#a6) | Relaciona el wrench externo con los pares necesarios. |
-| [Gazebo y sensores](https://github.com/IvanCS-Chenfu/Gazebo/wiki) | La configuración del sensor y la simulación se explicarán en la wiki Gazebo. |
+| [Compensación por gravedad](Dinamica-y-control#a7) | Se añade a $J_p^Tw$ para sostener el peso del robot y de la herramienta. |
+| [Seguimiento de trayectorias](Dinamica-y-control#a8) | Aporta el contraste del seguimiento cartesiano de posición tangencial. |
 
 #### 📚 Bibliografía del subapartado
 
@@ -325,12 +383,37 @@ El control de fuerza regula una interacción medida o estimada. Requiere contact
 | [Raibert y Craig, 1981](https://doi.org/10.1115/1.3139652) | Control híbrido de posición y fuerza en manipuladores. |
 | [Khatib, 1987](https://doi.org/10.1109/JRA.1987.1087068) | Control de movimiento y fuerzas en espacio operacional. |
 | [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Métodos de control de fuerza y movimiento. |
+| [Gazebo Harmonic: sistema ForceTorque](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1ForceTorque.html) | Lectura fuerza/par simulada, marco de medición y actualización del sensor de unión. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recurso práctico implementado localmente
 
-- **TODO — Código, paquete de fuerza:** regular la fuerza normal ante una superficie, registrar consigna/medición/error y reportar si no existe señal válida.
-- **TODO — Gráfica:** mostrar fuerza de referencia y medida, posición del efector y saturación a lo largo del tiempo.
-- **TODO — Vídeo:** acercar el brazo a una superficie, establecer contacto y seguir una fuerza baja; la grabación debe mostrar la señal utilizada y el criterio de parada.
+- **Paquete ROS 2:** `repo/Ejercicios/11-Control-de-Fuerza/Gazebo`. `manipulator_force_control` lanza la mesa y el brazo seleccionado, expone una GUI Tkinter con las dos etapas y ambas estrategias, sigue posición tangencial mediante PD y aplica la componente normal con $J_p^T$ y compensación de gravedad. El bucle cerrado usa PI con saturación y anti-windup. `manipulator_gz_force_torque_bridge` lleva a ROS 2 el sensor ForceTorque simulado en una unión en serie con la herramienta. La fuerza positiva mostrada corresponde a compresión hacia abajo; se tasea la lectura sin contacto antes de aproximar.
+- **Registro y plotter:** cada CSV registra fuerza deseada/medida/error, fase, contacto, referencia y posición XYZ, esfuerzos y saturación. `plot_force_log` genera fuerza, error y seguimiento XY, acepta más de un CSV para compararlos, filtra fases y permite reducir muestras. Se guardaron muestras de 20 Hz para las ejecuciones representativas en `repo/Figuras/11-Control-de-Fuerza/datos/`.
+- **Validación headless en Gazebo Harmonic:** se probaron punto y línea de 5 cm en 10 s con los dos modos en SCARA RRP, UR5e y Kinova Gen3; no hubo saturaciones de esfuerzo. En modo cerrado, UR5e a $F_d=2$ N promedió 2,0004 N en el punto y 2,0003 N en la línea, con error XY medio/máximo de 2,52/3,07 mm. SCARA RRP, a 1,5 N, promedió 1,500 N en la línea (cuantización del sensor), con error XY de 2,63/2,97 mm. Kinova Gen3, a 1,5 N, promedió 1,4972 N en el punto y 1,4995 N en la línea, con error XY de 2,73/3,19 mm; su transitorio en línea llegó a 0,018–3,089 N. En modo abierto, SCARA midió 1,4866 N para 1,5 N de referencia y error XY de 2,61/2,94 mm. UR5e, a 2 N, promedió 1,9872 N en el punto y 1,9458 N en la línea; la línea tuvo desviación típica de 0,1867 N y osciló entre 0,021 y 3,892 N, con error XY medio/máximo de 2,37/3,78 mm. Gen3, a 1,5 N, en la repetición que cerró limpiamente promedió 1,4656 N en el punto y 1,4569 N en la línea; la desviación típica fue 0,1978 N, con rango de 0,024–2,938 N y error XY de 1,90/2,11 mm. Una primera ejecución abierta de Gen3 tuvo una media de línea de 1,5356 N y desviación de 0,3112 N, con excursiones similares hasta 2,995 N: la variación entre ejecuciones muestra sensibilidad al transitorio de contacto. Estas oscilaciones son una limitación visible del cálculo abierto por modelo en esta simulación; el sensor mide el error, pero no corrige el mando.
+- **Gráficas de la línea:** los CSV asociados están muestreados a 20 Hz y contienen las fases de contacto y trayectoria; las cifras de validación se calcularon sobre el CSV completo de 200 Hz.
+
+**SCARA RRP — bucle abierto y cerrado**
+
+![Fuerza y posición durante la línea para SCARA RRP, comparando los dos modos](images/11-control-de-fuerza/scara-comparacion.png)
+
+**UR5e — comparación de bucle abierto y cerrado**
+
+![Fuerza, error y posición durante la línea para UR5e, comparando los dos modos](images/11-control-de-fuerza/ur5e-comparacion.png)
+
+**Kinova Gen3 — comparación de bucle abierto y cerrado**
+
+![Fuerza, error y posición durante la línea para Kinova Gen3, comparando los dos modos](images/11-control-de-fuerza/gen3-comparacion.png)
+
+**Fuerza deseada y medida durante la línea**
+
+Las siguientes figuras aíslan la fuerza normal durante los 10 s de trayectoria. Se muestra una referencia deseada y las lecturas del sensor en ambos modos; cada eje vertical se ajusta al rango de datos de su robot.
+
+![Fuerza deseada y medida durante la trayectoria en SCARA RRP](images/11-control-de-fuerza/fuerza-trayectoria-scara_rrp.png)
+
+![Fuerza deseada y medida durante la trayectoria en UR5e](images/11-control-de-fuerza/fuerza-trayectoria-ur5e.png)
+
+![Fuerza deseada y medida durante la trayectoria en Kinova Gen3](images/11-control-de-fuerza/fuerza-trayectoria-kinova_gen3.png)
+- **Vídeos pendientes:** grabar una demostración por brazo, con las etapas de punto y línea en ambas estrategias, mostrando la fuerza deseada/medida, error y posición. El usuario realizará las grabaciones.
 
 ## <a id="a12"></a>12. Contraste de cálculos con Pinocchio
 
@@ -706,11 +789,11 @@ NO ALCANZADA en Gazebo: no se llegó dentro de las tolerancias. Error residual m
 
 Los casos inalcanzables muestran la respuesta del solver ante estos objetivos concretos y las restricciones de cada URDF. Un residuo distinto de cero no demuestra por sí solo la causa física ni constituye una prueba general de la frontera del espacio de trabajo. Las seis imágenes son capturas estáticas del resultado final, no vídeos ni una trayectoria temporal.
 
-#### Cálculo dinámico a partir del URDF
+#### <a id="tf-dinamica"></a>Cálculo dinámico a partir del URDF
 
 El paquete `manipulator_dynamics` añade al núcleo común una evaluación propia de la dinámica rígida. No emplea Pinocchio, no inicia Gazebo, no se suscribe a `/joint_states` y no envía consignas. El cliente le proporciona un estado articular para calcular sus magnitudes; por tanto, se puede evaluar una postura medida o una configuración hipotética sin mover el brazo.
 
-Al iniciar el nodo, el launch selecciona el robot y los links base/efector, expande el URDF o Xacro y construye una vez el modelo dinámico. De cada link toma masa, origen del centro de masa y tensor de inercia; de cada joint, tipo, eje y transformación de origen. Convierte la inercia de cada cuerpo a su representación espacial y conserva los cuerpos conectados mediante joints fijos, como la herramienta. La cadena y sus parámetros quedan preparados para las solicitudes posteriores. Si encuentra un joint móvil fuera de la cadena seleccionada, aborta con un diagnóstico en vez de calcular silenciosamente un modelo incompleto.
+Al iniciar el nodo, el launch selecciona el robot y los links base/efector, expande el URDF o Xacro y construye una vez el modelo dinámico. De cada link toma masa, origen del centro de masa y tensor de inercia; de cada joint, tipo, eje, transformación de origen y coeficiente `dynamics/damping`. Convierte la inercia de cada cuerpo a su representación espacial y conserva los cuerpos conectados mediante joints fijos, como la herramienta. La cadena y sus parámetros quedan preparados para las solicitudes posteriores. Si encuentra un joint móvil fuera de la cadena seleccionada, aborta con un diagnóstico en vez de calcular silenciosamente un modelo incompleto. El damping ausente se interpreta como cero; los coeficientes negativos o no finitos se rechazan.
 
 Para cada solicitud, el servicio `ComputeDynamics` recibe `joint_names`, `position`, `velocity`, `acceleration` y la gravedad (o indica que se use `gravity_base` del YAML). Empareja las entradas por nombre y las reordena según la cadena del URDF. Con el algoritmo de inercia compuesta CRBA obtiene $M(q)$. Mediante RNEA obtiene el par completo, el sesgo gravitatorio y los términos dependientes de velocidad:
 
@@ -720,11 +803,16 @@ c(q,\dot q)=\mathrm{RNEA}(q,\dot q,0,\mathbf g)-g(q),
 $$
 
 $$
-\tau=\mathrm{RNEA}(q,\dot q,\ddot q,\mathbf g)
-=M(q)\ddot q+c(q,\dot q)+g(q).
+B=\operatorname{diag}(b_1,\ldots,b_n),\qquad
+\tau_d=B\dot q,
 $$
 
-La respuesta contiene los nombres articulares, los grados de libertad, $M$ aplanada por filas y los vectores $c$, $g$ y $\tau$. Las componentes de esfuerzo se expresan en N·m para joints rotativos y N para prismáticos. Así, el apartado 7 podrá usar $g(q)$ para compensar gravedad y el apartado 8 podrá usar las magnitudes dinámicas al seguir trayectorias, sin mezclar esos controladores con este nodo de cálculo. La gravedad del YAML se expresa en `base_link`; las posiciones y sus derivadas usan radianes para joints rotativos y metros para prismáticos.
+$$
+\tau=\mathrm{RNEA}(q,\dot q,\ddot q,\mathbf g)+\tau_d
+=M(q)\ddot q+c(q,\dot q)+g(q)+B\dot q.
+$$
+
+El servicio devuelve los nombres articulares, los grados de libertad, $M$ aplanada por filas y los vectores $c$, $g$, $\tau_d$ y $\tau$. También devuelve $B$ aplanada por filas para conservar la estructura $n\times n$. El vector de amortiguamiento y el par total usan N·m para joints rotativos y N para prismáticos; cada elemento de $B$ tiene las unidades correspondientes por velocidad articular. En la simulación del proyecto, los URDF fijan coeficientes demostrativos explícitos: $0.5\,\mathrm{N\,m\,s/rad}$ por joint rotativo y $5\,\mathrm{N\,s/m}$ en el eje prismático SCARA. Son valores elegidos para observar disipación y no parámetros identificados de los fabricantes. Así, el apartado 7 usa $g(q)$ para compensar gravedad mientras Gazebo aplica pasivamente el mismo amortiguamiento articular. La gravedad del YAML se expresa en `base_link`; las posiciones y sus derivadas usan radianes para joints rotativos y metros para prismáticos.
 
 En el workspace, cambia `robot` en [`dynamics.yaml`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics/config/dynamics.yaml), compila y ejecuta:
 
@@ -734,22 +822,110 @@ source install/setup.bash
 ros2 launch manipulator_dynamics dynamics.launch.py
 ```
 
-Ejemplo de solicitud para UR5e en reposo, usando la gravedad configurada:
+Ejemplo de solicitud para UR5e en movimiento, para observar un vector de amortiguamiento no nulo, usando la gravedad configurada:
 
 ```bash
 ros2 service call /manipulator/compute_dynamics manipulator_dynamics_interfaces/srv/ComputeDynamics \
-  "{joint_names: [shoulder_pan_joint, shoulder_lift_joint, elbow_joint, wrist_1_joint, wrist_2_joint, wrist_3_joint], position: [0.0, -1.57, 1.57, -1.57, -1.57, 0.0], velocity: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], acceleration: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], use_configured_gravity: true, gravity: [0.0, 0.0, 0.0]}"
+  "{joint_names: [shoulder_pan_joint, shoulder_lift_joint, elbow_joint, wrist_1_joint, wrist_2_joint, wrist_3_joint], position: [0.0, -1.57, 1.57, -1.57, -1.57, 0.0], velocity: [0.2, -0.1, 0.0, 0.0, 0.0, 0.0], acceleration: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], use_configured_gravity: true, gravity: [0.0, 0.0, 0.0]}"
 ```
 
-Los componentes implementados se encuentran en [`dynamics.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/dynamics.py), [`dynamics_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics/manipulator_dynamics/dynamics_node.py) y [`ComputeDynamics.srv`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics_interfaces/srv/ComputeDynamics.srv). Se llamó al servicio ROS 2 real en tres configuraciones por robot. Para cada estado se verificaron las dimensiones y finitud de las salidas, la simetría y positividad de $M$, sus columnas mediante RNEA con aceleración unitaria y la identidad $\tau=M\ddot q+c+g$. También se cambió el orden de los joints enviados para comprobar la asociación por nombre.
+Los componentes implementados se encuentran en [`dynamics.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/dynamics.py), [`dynamics_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics/manipulator_dynamics/dynamics_node.py) y [`ComputeDynamics.srv`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_dynamics_interfaces/srv/ComputeDynamics.srv). La validación rígida previa llamó al servicio ROS 2 en tres configuraciones por robot. Para cada estado verificó las dimensiones y finitud de las salidas, la simetría y positividad de $M$, sus columnas mediante RNEA con aceleración unitaria y la identidad $\tau=M\ddot q+c+g$; también cambió el orden de los joints enviados para comprobar la asociación por nombre. Los residuos de la tabla corresponden a esa versión anterior del modelo, antes de añadir amortiguamiento.
 
-| Robot | Estados probados | $\lambda_{\min}(M)$ mínima observada | Error máximo CRBA/RNEA | Error máximo $\tau-(M\ddot q+c+g)$ |
+| Robot | Estados probados en la validación rígida previa | $\lambda_{\min}(M)$ mínima observada | Error máximo CRBA/RNEA | Error máximo $\tau-(M\ddot q+c+g)$ en el modelo rígido previo |
 |---|---:|---:|---:|---:|
 | SCARA RRP | 10 | $1.77\times10^{-2}$ | $1.11\times10^{-16}$ | $8.89\times10^{-16}$ |
 | UR5e | 10 | $3.44\times10^{-4}$ | $1.60\times10^{-14}$ | $7.11\times10^{-15}$ |
 | Kinova Gen3 | 10 | $2.42\times10^{-4}$ | $7.78\times10^{-15}$ | $7.11\times10^{-15}$ |
 
 La simetría numérica máxima fue cero en las 30 matrices; se hicieron 160 solicitudes adicionales de RNEA con aceleración unitaria para comparar las matrices CRBA. En cada robot se usaron tres configuraciones fijadas y siete configuraciones generadas dentro de los límites de joints. Los errores observados son residuos de redondeo de coma flotante. Las pruebas cubren estados representativos y no constituyen una enumeración de todo el espacio continuo de configuraciones; el servicio recalcula las matrices y vectores para cada nueva solicitud.
+
+Para el cambio de amortiguamiento, se inspeccionó la extracción de los coeficientes de los URDF de SCARA RRP, UR5e y Kinova Gen3 y se comprobó que la conversión a SDF conserva esos valores. Las comprobaciones del modelo confirmaron $B\dot q$ y $\tau=M\ddot q+c+g+B\dot q$ para los tres robots. Además, el servicio ROS 2 actualizado se probó en UR5e: devolvió $B=0.5I$ y, para $\dot q=[0.2,-0.1,0,0,0,0]^T$, $\tau_d=[0.1,-0.05,0,0,0,0]^T$. En una prueba gráfica limpia, el usuario observó que el UR5e sostiene bien la mayoría de las posturas, aunque con desviaciones; es una validación cualitativa y no una certificación de la exactitud dinámica completa. Durante el diagnóstico se encontraron dos lanzamientos simultáneos de la demo, cuyos puentes publicaban estados articulares con los mismos nombres. Se cerró la instancia duplicada y se confirmó un único publicador y compensador antes de repetir la prueba. Para evitar mezclar estados, se ejecuta una sola instancia de esta demo a la vez.
+
+#### <a id="tf-compensacion-gravedad"></a>Compensación por gravedad en Gazebo
+
+Este bloque del Trabajo Final conecta el modelo dinámico construido desde URDF con una actuación observable en Gazebo. Reutiliza el cálculo teórico de $g(q)$ del [apartado 7](Dinamica-y-control#a7) y muestra cómo se calcula con el estado del simulador y se aplica a los joints.
+
+##### Flujo de datos y esfuerzos
+
+El launch expande el URDF o Xacro elegido en `gravity.yaml` y utiliza esa descripción tanto para construir el modelo dinámico como para crear el modelo de Gazebo. El flujo de ejecución es:
+
+1. Gazebo publica el estado articular; el puente lo convierte a `/joint_states`.
+2. `manipulator_gravity` asocia posición y velocidad con los nombres de joint de la cadena y calcula el vector gravitatorio para la configuración observada.
+3. El nodo publica los esfuerzos en el orden configurado; `manipulator_gz_gravity` los convierte a Gazebo Transport.
+4. El plugin localiza cada joint por nombre y aplica su esfuerzo durante la actualización de la simulación.
+
+En la compensación, el nodo evalúa
+
+$$
+\tau_{cmd}(q)=g(q)=\mathrm{RNEA}(q,0,0,\mathbf g).
+$$
+
+El comando solo compensa el peso propio del brazo. El amortiguamiento $B\dot q$ procede de los coeficientes `dynamics/damping` del mismo URDF y Gazebo lo aplica pasivamente mientras el joint se mueve; el nodo de compensación no lo suma otra vez al comando. En reposo, $\dot q=0$ y ese término se anula. Los coeficientes configurados son didácticos: $0.5\,\mathrm{N\,m\,s/rad}$ por joint rotativo y $5\,\mathrm{N\,s/m}$ para el joint prismático del SCARA. La especificación de SDFormat define `damping` como amortiguamiento viscoso dependiente de la velocidad y establece cero como valor por defecto ([especificación de joints](https://sdformat.org/spec/1.7/joint/)).
+
+La cadena de `gravity.yaml` fija el orden de los joints, sus posiciones iniciales y `gazebo_effort_signs`. Este último parámetro adapta la convención de signo de la interfaz de Gazebo; no modifica el vector $g(q)$ que calcula el modelo. En SCARA el signo del joint prismático se invierte. El plugin precarga el esfuerzo de la postura inicial antes del primer paso de física y deja de mantenerlo si vence el tiempo de recepción de un comando reciente.
+
+##### Ejecución y prueba
+
+En `src/manipulator_gravity/config/gravity.yaml`, selecciona `scara_rrp`, `ur5e` o `kinova_gen3`. Después de compilar el workspace y cargar su entorno de ROS 2/Gazebo, inicia una sola instancia:
+
+```bash
+ros2 launch manipulator_gravity gravity.launch.py
+```
+
+La prueba acordada usa el UR5e de seis articulaciones:
+
+1. Con `enabled: true`, espera a que el brazo se estabilice en la postura inicial.
+2. En Gazebo, usa `Ctrl` + clic derecho sobre un link y arrástralo suavemente. `MouseDrag` ejerce una fuerza sobre el link; la herramienta está descrita en la [documentación de Gazebo Sim](https://gazebosim.org/api/sim/8/mouse_drag.html).
+3. Observa cómo cambian las posiciones y cómo el nodo actualiza $g(q)$. Al soltar, el damping disipa velocidad y el brazo queda cerca de la postura alcanzada, sin regresar a la inicial.
+4. Para comparar, reinicia con las mismas condiciones y configura `enabled: false`; el plugin deja de recibir el esfuerzo gravitatorio mientras el amortiguamiento de los joints sigue definido en el URDF.
+
+La compensación se puede activar o desactivar en ejecución:
+
+```bash
+ros2 param set /gravity_compensation enabled false
+ros2 param set /gravity_compensation enabled true
+```
+
+El CSV predeterminado es `/tmp/manipulator_robot/gravity_compensation.csv`. Registra tiempo, $q$, $\dot q$, $g(q)$, $B\dot q$, estado de habilitación y esfuerzo enviado. Para generar una gráfica de la postura y de los esfuerzos:
+
+```bash
+python3 -m manipulator_gravity.plot_gravity_log /tmp/manipulator_robot/gravity_compensation.csv
+```
+
+##### Resultado y alcance
+
+En la prueba gráfica reportada por el usuario, el UR5e sostuvo la mayoría de las posturas probadas. La compensación no fue perfecta y quedaron desviaciones; por eso el resultado demuestra el principio y la actualización de $g(q)$ con la postura, con calidad cualitativa. La configuración admite también SCARA RRP y Kinova Gen3, aunque esta observación gráfica corresponde al UR5e. Las primeras pruebas de seguimiento están documentadas en el [control cartesiano de trayectorias](#tf-control-cartesiano-trayectorias); si aparecen errores sistemáticos atribuibles a la dinámica, se revisarán el [modelo del apartado 6](Dinamica-y-control#a6) y la compensación del [apartado 7](Dinamica-y-control#a7).
+
+Una instancia por vez es necesaria porque los puentes usan tópicos ROS compartidos como `/joint_states` y `/manipulator/gravity/effort`. Dos simulaciones simultáneas pueden mezclar estados de juntas con nombres iguales y enviar esfuerzos calculados para la postura de la otra escena. El porcentaje de RTF mostrado por Gazebo indica la razón entre tiempo simulado y tiempo real: por debajo de 100 %, la simulación avanza más despacio; ese porcentaje por sí solo no mide la precisión del modelo.
+
+##### Errores frecuentes
+
+| Error frecuente | Cómo corregirlo |
+|---|---|
+| Lanzar dos demos de gravedad a la vez | Cierra las instancias anteriores; debe quedar un solo puente publicando `/joint_states` y un solo nodo `gravity_compensation`. |
+| Aplicar los esfuerzos en un orden distinto al del modelo | Usa los nombres y el orden de la cadena en `gravity.yaml`; revisa `gazebo_effort_signs` si una articulación recibe el signo opuesto. |
+| Esperar que $g(q)$ cancele la fuerza del ratón o devuelva el brazo | $g(q)$ compensa gravedad; no cancela fuerzas externas ni define una postura objetivo. |
+| Interpretar RTF bajo como una medida directa de error dinámico | RTF informa velocidad de simulación. Para valorar precisión, compara estados y esfuerzos con una prueba controlada. |
+
+##### 💡 Resumen
+
+El Trabajo Final conecta los datos inerciales del URDF, el estado publicado por Gazebo, el cálculo de $g(q)$ y el esfuerzo aplicado a cada joint. El URDF aporta también el amortiguamiento pasivo. La prueba gráfica del UR5e muestra sostén aproximado en la mayoría de las posturas; las primeras pruebas cartesianas miden el seguimiento en recorridos pequeños y no certifican la precisión global del modelo.
+
+##### 🔗 Contenido relacionado
+
+| Contenido | Relación |
+|---|---|
+| [Cálculo dinámico a partir del URDF](#tf-dinamica) | Explica CRBA, RNEA y la lectura de la matriz de damping. |
+| [Compensación por gravedad](Dinamica-y-control#a7) | Presenta la interpretación física de $g(q)$ y la demostración del apartado 7. |
+| [Control de seguimiento de trayectorias](Dinamica-y-control#a8) | Incluye pruebas iniciales de la dinámica durante el movimiento; errores sistemáticos justificarían revisar este cálculo. |
+
+##### 📚 Fuentes
+
+| Fuente | Concepto respaldado |
+|---|---|
+| [SDFormat: especificación de joints](https://sdformat.org/spec/1.7/joint/) | Significado y valor por defecto de `dynamics/damping`. |
+| [Gazebo Sim: API de Joint](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1Joint.html) | Aplicación de esfuerzo en una articulación mediante `SetForce`. |
+| [Gazebo Sim: Mouse Drag](https://gazebosim.org/api/sim/8/mouse_drag.html) | Interacción con links mediante fuerzas y torques desde la GUI. |
 
 #### <a id="tf-control-cartesiano-trayectorias"></a>Control cartesiano de trayectorias desde URDF
 
@@ -841,8 +1017,8 @@ La GUI recibe pose, duración y N. El planificador calcula una ruta cartesiana d
 | Contenido | Relación |
 |---|---|
 | [Control de trayectorias articulares y cartesianas](Dinamica-y-control#a8) | Apartado 8, con ejemplos prácticos de interpolación, GUI y seguimiento por torque. |
-| [Dinámica del manipulador](Dinamica-y-control#a6) | Fuente del modelo dinámico que usa el controlador computed-torque. |
-| [Compensación por gravedad](Dinamica-y-control#a7) | Trabajo previo con la dinámica del URDF y limitaciones observadas. |
+| [Cálculo dinámico a partir del URDF](#tf-dinamica) | Fuente del modelo dinámico que usa el controlador computed-torque. |
+| [Compensación por gravedad en Gazebo](#tf-compensacion-gravedad) | Trabajo previo con la dinámica del URDF y limitaciones observadas. |
 
 ##### 📚 Fuentes de implementación
 
@@ -852,6 +1028,101 @@ La GUI recibe pose, duración y N. El planificador calcula una ruta cartesiana d
 | `.../planner_node.py` | Interpolación cartesiana, MCI DLS, validaciones y registro cartesiano. |
 | `.../controller_node.py` | Control computed-torque desde estados medidos y dinámica URDF. |
 | `.../launch/cartesian_control.launch.py` y `config/` | Selección del robot, escena Gazebo, tópicos, ganancias y tolerancias. |
+
+#### <a id="tf-control-cartesiano-impedancia"></a>Control cartesiano de impedancia desde URDF
+
+Este subapartado integra el control de impedancia de pose del [apartado 10.1](#s10-1) con el modelo genérico del Trabajo Final. Reutiliza el cálculo de MCD, Jacobiano geométrico y dinámica desde URDF que ya está en `manipulator_core`; no vuelve a implementar esos algoritmos ni el control cartesiano de trayectorias anterior. El controlador de impedancia existente se ejecuta con el modelo compartido y las descripciones seleccionadas para SCARA RRP, UR5e o Kinova Gen3.
+
+##### Flujo del modelo al esfuerzo
+
+1. El launch selecciona y expande el URDF/Xacro del robot y fija la cadena entre `base_link` y el efector.
+2. `manipulator_core` construye el grafo cinemático y el modelo dinámico. A partir de cada `/joint_states`, el controlador obtiene la pose con MCD, calcula el Jacobiano geométrico completo y estima la velocidad cartesiana como $\dot{x}=J(q)\dot{q}$.
+3. Al iniciar, captura la pose medida como objetivo; la orientación también se guarda. En cada ciclo calcula el error de posición y el vector logarítmico de orientación en `base_link`, y forma los wrenches virtuales de traslación y rotación con los presets de rigidez y amortiguamiento.
+4. Proyecta el wrench virtual al espacio articular y suma la compensación $g(q)$ obtenida del URDF. El esfuerzo se limita con los máximos declarados en la descripción del robot antes de enviarlo a Gazebo.
+5. La GUI aplica pulsos conocidos de fuerza o par al enlace físico del efector. La orden se rota desde `base_link` al mundo, se mantiene durante el pulso y se retira al terminar o vencer el watchdog. La magnitud registrada es la perturbación ordenada al simulador, no una lectura de sensor.
+
+La ley implementada es la misma que se explica en el apartado 10.1:
+
+$$
+F_v=-K(x-x_d)-D\dot{x},\qquad
+M_v=-K_R e_R-D_R\omega,\qquad
+\tau=g(q)+J(q)^T\begin{bmatrix}F_v\\M_v\end{bmatrix}.
+$$
+
+El núcleo entrega velocidades angulares en las tres últimas filas del Jacobiano. El error $e_R$ y la velocidad angular $\omega$ usan `base_link`, de modo que la parte rotacional no se calcula restando ángulos RPY. El sistema no define una consigna articular para el espacio nulo: en el Gen3 la pose puede recuperarse con otra configuración de joints.
+
+##### Ejecución integrada
+
+El controlador está en `repo/Ejercicios/10-Control-de-Impedancia/Gazebo/src/manipulator_impedance`, pero consume `manipulator_core`, `manipulator_mcd` y los puentes construidos en el workspace del Trabajo Final. Así se conserva una sola implementación de los algoritmos URDF. Compila primero el workspace del Trabajo Final según su [README](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/README.md); después, desde el workspace de impedancia, compila el paquete y lanza uno de los tres modelos:
+
+```bash
+cd repo/Ejercicios/10-Control-de-Impedancia/Gazebo
+colcon build --merge-install
+source install/setup.bash
+ros2 launch manipulator_impedance impedance.launch.py robot:=ur5e
+```
+
+Usa `robot:=scara_rrp` o `robot:=kinova_gen3` para seleccionar los otros modelos. En la GUI, aplica la misma perturbación y repite desde la misma postura con presets `Baja` y `Alta`. El CSV guarda posición, errores lineal y angular, velocidad cartesiana, wrench externo y virtual, esfuerzo y saturación; la pose completa se publica como `PoseStamped`. `plot_impedance_log` produce las curvas de respuesta y esfuerzo. La compensación de gravedad, el Jacobiano y la pose proceden del cálculo genérico, mientras que la fuerza aplicada proviene del puente de Gazebo.
+
+##### Pruebas compartidas y resultados
+
+La aplicación integrada se validó en Gazebo Harmonic con pulsos de $+5\,\mathrm{N}$ en Y y $+0{,}3\,\mathrm{N\,m}$ alrededor de Z, durante $0{,}8\,\mathrm{s}$, en los tres modelos. Se compararon los presets bajo el mismo objetivo capturado al inicio. La tabla resume el pico angular durante el par, el error angular residual medio entre 1,4 y 1,9 s después de retirarlo, el error de posición residual y las saturaciones:
+
+| Robot | Pico angular baja/alta | Error angular residual baja/alta | Error XYZ residual baja/alta | Saturación articular |
+|---|---:|---:|---:|---:|
+| SCARA RRP | 3,01° / 0,89° | 0,15° / <0,01° | 0,88 / 0,02 mm | No |
+| UR5e | 7,68° / 2,14° | 0,16° / <0,01° | 0,27 / <0,01 mm | No |
+| Kinova Gen3 | 6,69° / 2,07° | 0,65° / 0,01° | 1,11 / 0,01 mm | No |
+
+En estas ejecuciones, ambos errores residuales disminuyeron hacia la pose de referencia y no se saturaron los esfuerzos. El preset `Alta` redujo el pico angular observado. Estos son los mismos ensayos del recurso práctico del [apartado 10.1](#s10-1), no una segunda implementación independiente. La tabla demuestra el funcionamiento en estas configuraciones y perturbaciones; no certifica estabilidad para toda pose, ganancia, carga o paso de simulación.
+
+El 2 de diciembre de 2026 se volvieron a compilar el núcleo del Trabajo Final y el paquete de impedancia. La integración headless esperó a que el controlador publicara la pose inicial y, en cada preset, envió por separado +5 N en Y y +0,3 N·m en Z durante 0,8 s. Los CSV de los tres robots incluyeron ambos pulsos en ambos presets, todos los valores fueron finitos y no hubo saturación articular. Tras corregir el cierre de la suscripción Gazebo, los tres lanzamientos terminaron sin errores. Los errores finales quedaron cerca de la pose capturada:
+
+| Robot | Muestras del CSV | Asentamiento tras el último pulso | Error final de posición | Error final de orientación | Saturación |
+|---|---:|---:|---:|---:|---|
+| SCARA RRP | 1525 | 0,8 s | 0,0256 mm | 0,00631° | No |
+| UR5e | 1525 | 0,8 s | 0,0669 mm | 0,01387° | No |
+| Kinova Gen3 | 2047 | 2,5 s | 0,00052 mm | 0,000319° | No |
+
+El tiempo de asentamiento del Gen3 fue mayor, por lo que su error final no se compara directamente con los otros dos. La prueba detectó también dos detalles de cierre/arranque y quedaron corregidos: el puente ahora desuscribe su callback de Gazebo antes de destruirse, y el launch usa el intérprete Python activo para evitar el problema del *shebang* cuando la ruta contiene espacios. La verificación fue headless; no se volvió a abrir la GUI durante esta repetición.
+
+##### Límites al interpretar la respuesta
+
+| Situación | Interpretación |
+|---|---|
+| SCARA RRP no recupera cualquier orientación | Sus tres articulaciones no hacen alcanzable toda pose 6D; se compara solo el comportamiento en direcciones realizables. |
+| El Gen3 recupera la pose con otros ángulos articulares | La prueba regula la pose del efector, no una configuración articular ni una postura de espacio nulo. |
+| Se informa una fuerza externa aplicada | Es el comando conocido que envía el puente a Gazebo, no una medición de fuerza desde un sensor. |
+| El robot presenta deriva o error residual | Los parámetros URDF, los límites, las singularidades y la dinámica de Gazebo condicionan el resultado; la compensación de gravedad no modela toda discrepancia física. |
+
+##### 💡 Resumen
+
+El Trabajo Final conecta el URDF con una impedancia cartesiana de pose: el núcleo obtiene MCD, Jacobiano y gravedad; el controlador genera un wrench virtual de traslación y rotación y lo proyecta a torques. Las pruebas compartidas con el apartado 10 muestran la respuesta de los tres robots ante perturbaciones conocidas, manteniendo explícitas las limitaciones de alcance y redundancia.
+
+##### 🔗 Contenido relacionado
+
+| Contenido | Relación |
+|---|---|
+| [Control de impedancia](#s10-1) | Desarrolla el modelo dinámico, sus parámetros y la diferencia frente a posición y fuerza. |
+| [Jacobiano geométrico](Cinematica-y-restricciones#a4) | Relaciona velocidades cartesianas y articulares, y proyecta el wrench a esfuerzos. |
+| [Compensación de gravedad desde URDF](#tf-compensacion-gravedad) | Explica la fuente del término $g(q)$ usado por el controlador. |
+| [Control cartesiano de trayectorias](#tf-control-cartesiano-trayectorias) | Muestra la otra ley cartesiana ya integrada en el Trabajo Final. |
+
+##### 📚 Fuentes de implementación
+
+| Fuente | Parte que implementa |
+|---|---|
+| `repo/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/urdf_graph.py` | Grafo URDF y MCD de la cadena seleccionada. |
+| `.../jacobian.py` y `.../dynamics.py` | Jacobiano geométrico y dinámica/compensación desde URDF. |
+| `repo/Ejercicios/10-Control-de-Impedancia/Gazebo/src/manipulator_impedance/controller_node.py` | Ley de impedancia, captura de pose, registros y límites. |
+| `.../launch/impedance.launch.py` y `config/impedance.yaml` | Selección del robot, escena, perturbaciones y parámetros. |
+
+##### 📚 Fuentes
+
+| Fuente utilizada | Concepto respaldado |
+|---|---|
+| [Hogan, “Impedance Control: An Approach to Manipulation: Part I—Theory”](https://doi.org/10.1115/1.3140702) | Relación dinámica entre movimiento y esfuerzo durante la interacción. |
+| [Lynch y Park, *Modern Robotics*, capítulo 11](https://modernrobotics.northwestern.edu/chapters/chapter11/) | Control de impedancia y wrench en espacio de tarea. |
 
 ### Vídeos de la demostración
 
@@ -870,7 +1141,7 @@ El MCD, el Jacobiano y la evaluación dinámica se integran en el workspace. Los
 - **TODO — Pruebas:** diseñar casos unitarios para MCD, MCI, Jacobianos, dinámica, datos incompletos y características no soportadas.
 - **TODO — Comparador:** implementar evaluación propia/Pinocchio para matrices, vectores y pares bajo entradas idénticas.
 - **TODO — Comparación de control:** usar una única ley con backends intercambiables y métricas reproducibles.
-- **TODO — Vídeo global del Trabajo Final:** integrar los futuros bloques de MCI, Jacobianos, dinámica y control, y cerrar con la comparación propia/Pinocchio. La demostración práctica del MCD ya está enlazada arriba.
+- **TODO — Vídeo global del Trabajo Final:** integrar MCI, Jacobianos, dinámica, control cartesiano de trayectorias e impedancia de pose; mostrar en Gazebo una perturbación conocida, la recuperación de posición y orientación y las gráficas de error y esfuerzo, y cerrar con la comparación propia/Pinocchio. La demostración práctica del MCD ya está enlazada arriba; la aplicación de control cartesiano ya tiene pruebas iniciales en los tres modelos. Los tres vídeos específicos del apartado 10 continúan pendientes de grabación por el usuario.
 
 ### Posibles ampliaciones
 
