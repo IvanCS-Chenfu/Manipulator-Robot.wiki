@@ -471,6 +471,8 @@ flowchart LR
 
 Pinocchio representa modelos articulados y ofrece algoritmos de cinemática y dinámica, incluidos cinemática directa, Jacobianos, RNEA, CRBA y ABA. El objetivo aquí es comparar valores concretos calculados por el núcleo propio y por Pinocchio, después de preparar entradas equivalentes.
 
+La referencia práctica es Pinocchio 4.1.0. El comparador usa sus bindings de Python y carga el mismo URDF expandido que `manipulator_core`; no convierte Pinocchio en una dependencia del cálculo propio. La versión y su instalación se fijan en el workspace del apartado 12.
+
 #### Preparar una comparación justa
 
 Antes de medir error, ambos lados deben coincidir en:
@@ -478,9 +480,15 @@ Antes de medir error, ambos lados deben coincidir en:
 1. Mismo modelo geométrico y los mismos parámetros inerciales.
 2. Lista, orden, tipo y valores de las articulaciones.
 3. Marco de referencia y punto del efector.
-4. Vector de gravedad, wrench externo, unidades y convención de signo.
+4. Vector de gravedad, unidades y convención de signo; el wrench externo se fija en cero en este experimento.
 5. Orden de componentes del twist/wrench y tipo de Jacobiano (cuerpo o espacio).
 6. Versión del software y tolerancias numéricas.
+
+El comparador obtiene MCD y Jacobiano en el punto `tip_link` respecto a `base_link`. Pinocchio y el núcleo propio pueden expresar las componentes en marcos distintos; el programa rota la traslación y la orientación de gravedad a `base_link`, reordena las columnas por nombre de articulación y compara el Jacobiano geométrico con filas `[v_x,v_y,v_z,ω_x,ω_y,ω_z]`. La ilustración muestra cómo una comparación sin esa conversión produciría una discrepancia aunque el estado y la pose coincidieran.
+
+![Conversión del Jacobiano de root a base_link antes de restar](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/12-Pinocchio/marcos_jacobiano.svg)
+
+Para la dinámica, CRBA produce $M(q)$; la diferencia entre los efectos no lineales y la gravedad produce el vector $c(q,\dot q)$; gravedad y esfuerzo inverso se calculan con las mismas entradas y sin wrench externo. El amortiguamiento viscoso se lee del URDF y el mismo vector $B\dot q$ se suma a ambos esfuerzos. Pinocchio representa las articulaciones continuas con coordenadas internas que pueden ocupar más posiciones que velocidades; el comparador construye la configuración mediante integración en el espacio tangente y conserva el orden escalar del proyecto.
 
 Se compararán transformaciones, Jacobianos, matriz de masa y términos dinámicos que ambas implementaciones calculen con semántica coincidente. Para la dinámica inversa es más directo comparar el par resultante. No se interpretará una diferencia aislada sin revisar primero los puntos anteriores.
 
@@ -499,6 +507,8 @@ La coincidencia no demuestra que los parámetros representen al robot físico re
 | Comparar gravedad opuesta | Comprueba vector de gravedad y signo de wrench. |
 | Calcular error relativo dividiendo entre cero | Usa tolerancia de referencia y reporta también error absoluto. |
 | Tomar Pinocchio como verdad física | Es una referencia de software; los parámetros de entrada también pueden estar equivocados. |
+| Restar Jacobianos expresados en marcos distintos | Convierte ambos a la misma base y verifica el punto de aplicación y el orden de filas. |
+| Suponer que `nq` y `nv` siempre coinciden | Usa los índices de configuración y velocidad de cada joint; una articulación continua puede tener representación interna distinta. |
 
 #### 💡 Resumen
 
@@ -512,19 +522,43 @@ La comparación necesita entradas, convenciones y versiones controladas. Pinocch
 | [Jacobianos](Cinematica-y-restricciones#a4) | Requieren igual marco, orden y representación. |
 | [Modelo dinámico](Dinamica-y-control#a6) | Usa inercias, gravedad y wrenches compatibles. |
 | [Trabajo Final](#trabajo-final) | Integra comparaciones reproducibles para los tres modelos. |
+| [12.2. Comparación de control](#s12-2) | Usa el backend Pinocchio después de validar sus magnitudes frente al núcleo propio. |
 
 #### 📚 Bibliografía del subapartado
 
 | Fuente utilizada | Afirmación o concepto respaldado |
 |---|---|
 | [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Capacidades cinemáticas y dinámicas usadas como referencia. |
+| [Pinocchio 4.1.0](https://github.com/stack-of-tasks/pinocchio/releases/tag/v4.1.0) | Versión contrastada por el recurso práctico. |
+| [Pinocchio: instalación oficial](https://stack-of-tasks.github.io/pinocchio/download.html) | Distribución ROS y bindings de Python; este workspace utiliza el wheel `pin` fijado en sus requisitos. |
 | [Modern Robotics, caps. 4–8](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Definición matemática de las magnitudes comparadas. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recurso práctico
 
-- **TODO — Código, paquete de validación:** cargar el mismo modelo geométrico, parámetros y estados en el backend propio y Pinocchio, y generar un reporte de diferencias por magnitud.
-- **TODO — Tabla:** registrar tolerancias previas y resultados para SCARA RRP, UR5e y Gen3.
-- **TODO — Imagen:** visualizar una discrepancia de marco deliberada y cómo cambia al corregir la convención.
+#### 🧪 Ejemplo integrado: comparar los tres URDF
+
+El paquete [`manipulator_pinocchio_comparison`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Ejercicios/12-Pinocchio/Gazebo/src/manipulator_pinocchio_comparison) expande cada URDF con el flujo del MCD, calcula las magnitudes con `manipulator_core` y Pinocchio, y escribe los estados y errores en CSV. `config/comparison.yaml` fija la gravedad, rangos de muestreo, semilla y tolerancias. El primer estado por robot es neutral; los otros 19 se generan de forma determinista dentro de los límites del URDF.
+
+Desde la raíz `repo/Ejercicios/12-Pinocchio/Gazebo`, tras instalar la dependencia, cargar ROS 2 y los workspaces del Trabajo Final y del apartado 12:
+
+```bash
+source setup_pinocchio_env.sh
+ros2 run manipulator_pinocchio_comparison compare_models \
+  --robot all --samples 20 --seed 20261202 \
+  --output ../../../Figuras/12-Pinocchio/comparacion_modelos.csv
+```
+
+Las tolerancias se definen antes de ejecutar: $10^{-10}$ m para posición, $10^{-8}$ rad para orientación y $10^{-8}$ absolutos más $10^{-8}$ relativos para las magnitudes matriciales y dinámicas. El CSV almacena cada estado, error absoluto máximo, error relativo L2, umbrales y resultado.
+
+La comparación de 20 estados por robot produjo 480 métricas y ninguna superó su tolerancia:
+
+| Robot | Posición (m) | Orientación (rad) | Jacobiano | $M$ | $c$ | $g$ | $\tau$ con amortiguamiento |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SCARA RRP | $5.55\times10^{-17}$ | 0 | 0 | $2.22\times10^{-16}$ | $2.78\times10^{-17}$ | 0 | $1.11\times10^{-16}$ |
+| UR5e | $5.55\times10^{-17}$ | $7.25\times10^{-16}$ | $2.22\times10^{-16}$ | $1.78\times10^{-15}$ | $1.42\times10^{-14}$ | $1.42\times10^{-14}$ | $1.42\times10^{-14}$ |
+| Kinova Gen3 | $8.88\times10^{-16}$ | $1.09\times10^{-15}$ | $1.44\times10^{-15}$ | $1.78\times10^{-15}$ | $1.24\times10^{-14}$ | $4.26\times10^{-14}$ | $4.97\times10^{-14}$ |
+
+Para SCARA, las unidades de las componentes dependen del joint: N·m para las revolutas y N para la prismática. El [CSV completo](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/12-Pinocchio/comparacion_modelos.csv) permite repetir el análisis por estado. Son diferencias numéricas de dos algoritmos sobre los mismos parámetros; no son errores respecto a una medición física.
 
 ### <a id="s12-2"></a>12.2. Comparación de controladores con distinto cálculo de modelo
 
@@ -535,6 +569,54 @@ Pinocchio no es una ley de control. Para evaluar su efecto en un controlador, se
 Las métricas pueden incluir error de seguimiento, sobreimpulso, esfuerzo máximo, tiempo de cálculo y violaciones de límites. El experimento debe repetir condiciones y declarar qué variables se mantienen fijas. Si una implementación usa otra frecuencia, filtro o inicialización, ya no se está aislando el efecto del backend.
 
 Una comparación puede mostrar diferencias debidas a precisión, coste computacional, parametrización o manejo de datos. No prueba que un controlador sea superior en cualquier robot o tarea; la conclusión se limita a los modelos, configuraciones y escenario probados.
+
+#### Controlador y protocolo ejecutado
+
+La comparación reutiliza el controlador computed-torque articular del [apartado 8.1](Dinamica-y-control#a8), con
+
+$$
+\ddot q_{cmd}=\ddot q_d+K_p(q_d-q)+K_d(\dot q_d-\dot q),\qquad
+\tau=\operatorname{RNEA}(q,\dot q,\ddot q_{cmd},g)+B\dot q.
+$$
+
+El argumento `backend:=own` selecciona `RigidBodyDynamics.inverse_dynamics`; `backend:=pinocchio` selecciona [`PinocchioRigidBodyDynamics`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/13-Trabajo_Final/Gazebo/src/manipulator_core/manipulator_core/pinocchio_dynamics.py). Ambos reciben el mismo URDF expandido, gravedad expresada en `base_link`, orden articular y término de amortiguamiento viscoso. El backend se registra en el CSV desde [`controller_node.py`](https://github.com/IvanCS-Chenfu/Manipulator-Robot/blob/main/Ejercicios/8-Trayectorias/Gazebo/src/manipulator_joint_trajectory/manipulator_joint_trajectory/controller_node.py). Las ganancias, la saturación por límites del URDF y la trayectoria no cambian.
+
+Se reinició Gazebo entre variantes y se envió por ROS la misma meta a cada robot: duración de 3 s, seguida de 2 s de sostén. UR5e recibió `[0.3, -1.2, 1.0, -1.2, -1.4, 0.2]` rad; SCARA RRP `[0.8, -0.7]` rad y `0.18` m; Gen3 `[1.4, -0.2, 2.8, -1.8, 0.2, -0.8, 1.4]` rad. Cada proceso usó la postura inicial configurada en `trajectory.yaml`, ganancias `Kp=25`, `Kd=10` por joint y período nominal de 5 ms. Los registros tienen diferencias pequeñas en el número de muestras debido al arranque y temporización de cada proceso.
+
+#### Resultado de Gazebo
+
+En estas ejecuciones, ninguno de los tres robots saturó el esfuerzo. La tabla resume el tiempo de cálculo de dinámica durante el seguimiento; los percentiles se calculan sobre una sola ejecución secuencial por backend y robot.
+
+| Robot | Muestras own / Pinocchio | Mediana own / Pinocchio (ms) | P95 own / Pinocchio (ms) | Saturaciones own / Pinocchio |
+|---|---:|---:|---:|---:|
+| SCARA RRP | 596 / 599 | 0,607 / 0,269 | 1,433 / 0,745 | 0 / 0 |
+| UR5e | 571 / 599 | 1,279 / 0,291 | 3,628 / 0,763 | 0 / 0 |
+| Kinova Gen3 | 587 / 594 | 1,349 / 0,314 | 2,651 / 1,004 | 0 / 0 |
+
+Para el UR5e, cuyos joints usan la misma unidad, también se resumen el seguimiento y el esfuerzo. El RMSE se calcula sobre todos los componentes articulares y muestras de la fase de seguimiento; la RMS del torque sobre las componentes aplicadas.
+
+| Métrica UR5e | Modelo propio | Pinocchio |
+|---|---:|---:|
+| RMSE articular (rad) | 0,01548 | 0,01201 |
+| Máximo error articular absoluto (rad) | 0,05554 | 0,04418 |
+| Norma del error al final de 2 s de sostén (rad) | 0,01282 | 0,00187 |
+| RMS del torque aplicado (N·m) | 14,423 | 14,330 |
+| Máximo torque aplicado (N·m) | 35,524 | 35,587 |
+| Mediana / P95 de tiempo de pared de RNEA (ms) | 1,279 / 3,606 | 0,291 / 0,761 |
+| Mediana / P95 de tiempo de CPU de RNEA (ms) | 1,346 / 1,860 | 0,297 / 0,449 |
+
+![UR5e: error de seguimiento, esfuerzo aplicado y tiempo de RNEA con ambos backends](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/12-Pinocchio/control/ur5e_comparacion.png)
+
+Los datos de seguimiento y sostén se conservan en [los CSV de SCARA RRP, UR5e y Kinova Gen3](https://github.com/IvanCS-Chenfu/Manipulator-Robot/tree/main/Figuras/12-Pinocchio/control). Para generar la figura y su resumen desde dos CSV:
+
+```bash
+ros2 run manipulator_pinocchio_comparison compare_control_logs \
+  ../../../Figuras/12-Pinocchio/control/ur5e_own.csv \
+  ../../../Figuras/12-Pinocchio/control/ur5e_pinocchio.csv \
+  --output-prefix ../../../Figuras/12-Pinocchio/control/ur5e_comparacion
+```
+
+Los tiempos medidos favorecen a Pinocchio en este equipo y en estas ejecuciones; no son una garantía de rendimiento en otra instalación. El backend del controlador y el modelo propio se compararon además en los mismos 20 estados de cada robot: la diferencia máxima absoluta de esfuerzo fue $1.11\times10^{-16}$ N·m/N para SCARA, $7.11\times10^{-15}$ N·m para UR5e y $4.62\times10^{-14}$ N·m para Gen3. Por ello, las diferencias pequeñas de seguimiento entre dos lanzamientos independientes no se atribuyen aquí a una mejora general de control: también dependen del muestreo y la evolución separada de Gazebo. Para convertir el tiempo en una conclusión de rendimiento se necesitan repeticiones alternando el orden de los backends y controlar la carga del equipo.
 
 #### ⚠️ Errores frecuentes
 
@@ -564,11 +646,10 @@ Una comparación de control justa conserva la ley y las condiciones y sustituye 
 | [Pinocchio: Main features](https://gepettoweb.laas.fr/doc/stack-of-tasks/pinocchio/devel/doxygen-html/md_doc_a_features_intro.html) | Funciones de cinemática y dinámica disponibles para el backend de referencia. |
 | [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Métodos de control de movimiento y fuerza del manipulador. |
 
-#### 🔧 Recursos prácticos pendientes
+#### 🔧 Recursos prácticos y pendiente
 
-- **TODO — Código:** permitir elegir backend propio o Pinocchio para una misma ley y asegurar que el cambio no altere sus parámetros.
-- **TODO — Gráficas:** comparar error, esfuerzo, tiempo de cálculo y saturaciones bajo las mismas condiciones.
-- **TODO — Vídeo:** ejecutar en Gazebo la tarea elegida y sincronizar la visualización con resultados y métricas.
+- **Código y gráficas realizados:** selector del backend en el controlador articular del apartado 8.1; registros CSV y figura comparativa del UR5e; ejecución validada en SCARA RRP, UR5e y Kinova Gen3.
+- **TODO — Vídeo:** grabar en Gazebo una de las ejecuciones, identificar el backend seleccionado y acompañar el movimiento con el error de seguimiento y el tiempo de cálculo. Se integrará en el vídeo global del Trabajo Final.
 
 ## <a id="trabajo-final"></a>13. Trabajo Final — Modelo y control genéricos a partir de URDF
 
@@ -1291,6 +1372,14 @@ En cada vídeo se arrastra un link en Gazebo y se observa cómo cambian en RViz2
 | SCARA RRP | 3 DoF: 2 revolutas y 1 prismática | [Ver vídeo del SCARA](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/scara.webm) |
 | UR5e | 6 DoF: 6 revolutas | [Ver vídeo del UR5e](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/ur5e.webm) |
 | Kinova Gen3 | 7 DoF: 7 revolutas | [Ver vídeo del Gen3](https://raw.githubusercontent.com/IvanCS-Chenfu/Manipulator-Robot/main/Figuras/13-Trabajo_Final/gen3.webm) |
+
+### Contraste con Pinocchio
+
+El mismo núcleo dinámico que sirve a los paquetes del Trabajo Final se contrastó con Pinocchio en el [apartado 12](#s12-1). Para cada robot se compararon 20 estados deterministas de cinemática y dinámica, y las magnitudes quedaron dentro de las tolerancias numéricas fijadas.
+
+La comparación de control reutiliza el controlador computed-torque articular del [apartado 8.1](Dinamica-y-control#a8), ahora con selección del backend propio o Pinocchio. Se mantuvieron el URDF, la ley, ganancias, gravedad, condiciones iniciales, límites y consigna. En Gazebo, las pruebas completaron 3 s de trayectoria y 2 s de sostén para SCARA RRP, UR5e y Kinova Gen3, sin saturaciones de esfuerzo. En las ejecuciones registradas, la mediana de RNEA fue de 0,269–0,314 ms con Pinocchio y 0,607–1,349 ms con el cálculo propio; el protocolo, las limitaciones, la figura del UR5e y los CSV están descritos en [12.2](#s12-2).
+
+Esta evidencia compara dos implementaciones con los mismos parámetros del modelo; el acuerdo numérico no acredita la exactitud física del URDF. Los tiempos provienen de una ejecución por backend y deben interpretarse como resultados locales, no como una clasificación general de bibliotecas.
 
 ### Código y recursos pendientes
 
