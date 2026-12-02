@@ -276,12 +276,13 @@ El *wrench* de prueba es una perturbación conocida, no una lectura de sensor. `
 
 ```mermaid
 flowchart LR
-    A["11.1 Regulación de fuerza"] --> B["Etapa 1: punto de contacto"] --> C["Etapa 2: línea sobre la mesa"]
+    A["11.1 Regulación de fuerza"] --> F["Selección de movimiento/fuerza"] --> B["Etapa 1: punto de contacto"] --> C["Etapa 2: línea sobre la mesa"]
     D["Bucle abierto: Jᵀ"] --> B
     D --> C
     E["Bucle cerrado: error + PI"] --> B
     E --> C
     click A "#s11-1" "Ir a regulación de fuerza"
+    click F "#s11-1-seleccion" "Ir a la selección de ejes"
     click B "#s11-1-etapa-1" "Ir a la fuerza en un punto"
     click C "#s11-1-etapa-2" "Ir a la línea con fuerza normal"
     click D "#s11-1-abierto" "Ir al bucle abierto"
@@ -294,12 +295,39 @@ flowchart LR
 |---|---|
 | [Raibert y Craig, “Hybrid Position/Force Control of Manipulators”](https://doi.org/10.1115/1.3139652) | Coordinación de restricciones de posición y fuerza en coordenadas de tarea |
 | [Khatib, “A Unified Approach for Motion and Force Control…”](https://doi.org/10.1109/JRA.1987.1087068) | Formulación operacional para tareas de movimiento y fuerzas activas |
-| [Modern Robotics, cap. 11](https://modernrobotics.northwestern.edu/nu-gm-book-resource/) | Control de fuerza e híbrido en manipuladores |
+| [Modern Robotics, § 11.6: Hybrid Motion-Force Control](https://modernrobotics.northwestern.edu/nu-gm-book-resource/11-6-hybrid-motion-force-control/) | Asignación de movimiento y fuerza a direcciones de tarea compatibles y proyección del wrench con el Jacobiano traspuesto. |
 | [Gazebo Harmonic: sistema ForceTorque](https://gazebosim.org/api/sim/8/classgz_1_1sim_1_1systems_1_1ForceTorque.html) | Sensor fuerza/par simulado en una unión, actualización y publicación de wrench |
 
 ### <a id="s11-1"></a>11.1. Regulación de fuerza durante el contacto
 
 Un controlador de fuerza compara una consigna $F_d$ con una fuerza de contacto medida o estimada $F_m$. El error $e_F=F_d-F_m$ solo tiene sentido después de declarar el eje, el punto de aplicación, el marco y el signo. En esta práctica el efector presiona una mesa horizontal en el marco `world`: la normal saliente de la mesa es $+Z$ y la fuerza compresiva que ejerce el robot es hacia $-Z$.
+
+#### <a id="s11-1-seleccion"></a>Seleccionar movimiento o fuerza en cada eje
+
+Una tarea cartesiana espacial tiene seis coordenadas de movimiento, por ejemplo $[x,y,z,\phi,\theta,\psi]$, y seis componentes de wrench asociado, $[F_x,F_y,F_z,M_x,M_y,M_z]$. Puede hablarse informalmente de doce candidatos a consigna: seis de movimiento y seis de fuerza/momento. No son doce grados de libertad físicos independientes; son dos tipos de objetivo para los mismos seis ejes de tarea. En un control híbrido estricto se elige un tipo por eje: si se prescribe el movimiento en un eje, no se prescribe además una fuerza independiente en ese mismo eje; si se regula la fuerza, se deja libre la posición de ese eje para que el contacto y el controlador determinen el desplazamiento necesario.
+
+Para representar una selección sencilla en un marco de tarea alineado con la mesa, se pueden usar matrices diagonales complementarias $S_F$ y $S_M$:
+
+$$
+S_F+S_M=I,\qquad S_FS_M=0.
+$$
+
+$S_F$ conserva los componentes asignados a fuerza y $S_M$ conserva los asignados a movimiento. En esta tarea, con el orden de coordenadas $[x,y,z,\phi,\theta,\psi]$, se elige fuerza normal en Z y movimiento en X, Y y orientación:
+
+$$
+S_F=\operatorname{diag}(0,0,1,0,0,0),\qquad
+S_M=\operatorname{diag}(1,1,0,1,1,1).
+$$
+
+El wrench seleccionado es $w_F=S_Fw_d$, y, con el Jacobiano geométrico completo, su contribución a los esfuerzos articulares es $\tau_F=J(q)^Tw_F$. En esta demostración solo se activa una fuerza lineal en Z, por lo que se usa el Jacobiano lineal del punto de contacto, $J_p^T(-F_dn)$, además de la compensación de gravedad. Así quedan cinco ejes de movimiento y uno de fuerza. Las consignas de fuerza tangencial y de momento no se regulan aquí. Que no se regule la fuerza en X o Y no significa que la fuerza física medida allí sea necesariamente cero: pueden aparecer reacciones del contacto, pero no se fija una consigna de fuerza para corregirlas.
+
+| Fase de la tarea | Ejes de movimiento | Ejes de fuerza | Qué hace el controlador |
+|---|---|---|---|
+| Aproximación manual, antes del contacto | El usuario mueve la herramienta desde el panel usando los ejes de movimiento que admita el brazo. | Ninguno; todavía no hay consigna de fuerza de contacto. | Sigue los incrementos de movimiento y puede usar la medida simulada para detectar el contacto. |
+| Contacto en un punto | X e Y mantienen el punto; la orientación se conserva. | Z regula la fuerza normal. | Suprime la consigna de posición en Z y ajusta el esfuerzo para sostener la fuerza elegida. |
+| Trayectoria sobre la mesa | X e Y siguen la línea; la orientación se conserva. | Z regula la misma fuerza normal. | Combina el seguimiento tangencial de la trayectoria con la regulación normal de fuerza. |
+
+Antes de tocar la mesa, los canales de tarea se usan para mover la herramienta; la regulación de fuerza comienza al detectar contacto. Después se cambia la selección: Z pasa de movimiento a fuerza, mientras X/Y y la orientación siguen asignados al movimiento. Esta selección concreta supone que los ejes elegidos son compatibles con la cinemática y con el contacto; un brazo como SCARA no puede realizar cualquier consigna de orientación. En una geometría de contacto general, los ejes deben expresarse en el marco de tarea adecuado y las selecciones pueden requerir proyecciones en subespacios, no solo matrices diagonales.
 
 #### <a id="s11-1-estatica"></a>Proyectar la fuerza mediante el Jacobiano traspuesto
 
@@ -335,13 +363,13 @@ $$
 
 La integración incluye anti-windup para no seguir acumulando error cuando el comando llega a sus límites. Una lectura inválida o caducada retira el wrench de tarea y conserva el sostén gravitatorio. Una fuerza medida positiva en esta wiki representa compresión; la señal cruda del sensor de Gazebo expresa la fuerza en el marco de su enlace y requiere transformarse y tararse sin contacto antes de compararla con $F_d$.
 
-#### <a id="s11-1-etapa-1"></a>Etapa 1: alcanzar un punto y mantener la fuerza
+#### <a id="s11-1-etapa-1"></a>Etapa 1: hacer contacto en un punto y mantener la fuerza
 
-La GUI recibe $(X,Y,Z)$, fuerza y estrategia. Primero el controlador sigue el punto a una altura de aproximación; después baja a velocidad limitada hasta detectar contacto y comienza la regulación normal. La fuerza no se ordena antes del contacto. En ambas estrategias, la aproximación y la búsqueda usan seguimiento cartesiano PD; el canal normal de fuerza se activa al detectar la reacción de la mesa.
+El usuario mueve la herramienta desde el panel hasta tocar la mesa, usando movimiento cartesiano manual y orientando el eje Z de la herramienta hacia la superficie cuando sea necesario. Al detectar contacto, se fija la selección híbrida para el punto: se mantiene X/Y y la orientación, y se activa la fuerza normal en Z. La consigna de fuerza no se aplica antes del contacto. El controlador cambia de movimiento a fuerza en ese eje y comienza a regular la reacción de la mesa con la estrategia abierta o cerrada elegida.
 
 #### <a id="s11-1-etapa-2"></a>Etapa 2: recorrer una línea en la mesa
 
-Tras estabilizar el contacto, el usuario especifica un extremo $(X_2,Y_2)$ y una duración. El controlador interpola una línea recta en el plano XY, mantiene la posición tangencial con una ley PD y regula la fuerza normal por el canal abierto o cerrado elegido. El límite de velocidad de línea evita que la referencia pida un desplazamiento abrupto. La tarea combina movimiento en XY y fuerza en Z; la descripción de “abierto” o “cerrado” se refiere únicamente al canal de fuerza, porque el seguimiento tangencial sí realimenta posición en ambos modos.
+Tras estabilizar la fuerza en el punto, el usuario especifica un extremo $(X_2,Y_2)$ y una duración. El controlador interpola una línea recta en el plano XY, mantiene la orientación, sigue la posición tangencial con una ley PD y conserva la selección de fuerza normal en Z. El límite de velocidad de línea evita que la referencia pida un desplazamiento abrupto. La tarea combina movimiento en XY y fuerza en Z; la descripción de “abierto” o “cerrado” se refiere únicamente al canal de fuerza, porque el seguimiento tangencial sí realimenta posición en ambos modos.
 
 El control de impedancia busca una relación dinámica entre movimiento y wrench externo; el control de fuerza busca regular una magnitud de contacto. Una respuesta complaciente no garantiza por sí sola mantener $F_d$.
 
@@ -357,6 +385,8 @@ El sensor se instala como una unión instrumentada en serie con la herramienta d
 | Confundir fuerza de consigna, medida y estimada | Nombra cada señal y su fuente. |
 | Controlar fuerza en el marco incorrecto | Alinea el eje de control con la normal/contacto y transforma datos. |
 | Suponer que $J^T$ mide la fuerza | $J^T$ transforma un wrench solicitado en esfuerzos; el error requiere una medición o estimación identificada. |
+| Tratar los seis movimientos y las seis componentes de fuerza como doce DoF independientes | Son dos tipos de consigna para los mismos seis ejes de tarea; en la selección híbrida, cada eje se asigna a movimiento o a fuerza. |
+| Suponer que en un eje de movimiento la fuerza física es cero | En ese eje no se regula una consigna de fuerza; el entorno aún puede producir y medir una reacción. |
 | Llamar abierto al controlador tangencial | En este experimento solo el eje de fuerza está en bucle abierto; XY sigue realimentando la posición. |
 | Tarear el sensor mientras el efector toca la mesa | Captura el nivel sin contacto para separar peso propio y reacción de contacto. |
 | Ignorar límites de esfuerzo | Satura con criterio, registra saturaciones y detén ante fuerza excesiva. |
@@ -364,7 +394,7 @@ El sensor se instala como una unión instrumentada en serie con la herramienta d
 
 #### 💡 Resumen
 
-El bucle abierto usa el modelo para proyectar $w_d$ con $J^T$ y no corrige discrepancias; el cerrado calcula $e_F$ desde el sensor y corrige la fuerza normal. En ambos, la tarea de línea conserva realimentación de posición en el plano tangencial. Una curva de fuerza sin marco, signo, fase y estado del contacto no basta para valorar el controlador.
+La tarea ofrece seis ejes cartesianos y selecciona, para cada eje, movimiento o fuerza: antes del contacto se mueve la herramienta; después, el ejemplo regula fuerza en Z y movimiento en X/Y con orientación mantenida. El bucle abierto usa el modelo para proyectar $w_d$ con $J^T$ y no corrige discrepancias; el cerrado calcula $e_F$ desde el sensor y corrige la fuerza normal. Una curva de fuerza sin marco, signo, selección, fase y estado del contacto no basta para valorar el controlador.
 
 #### 🔗 Contenido relacionado
 
